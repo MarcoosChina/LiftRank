@@ -78,6 +78,11 @@ export default function SobreScreen() {
               enviado automaticamente.
             </ThemedText>
             <PrimaryButton label="ENVIAR FEEDBACK" tone="primary" onPress={handleFeedback} />
+            {/* Sem ação por enquanto: a avaliação só será ligada quando o app for publicado. */}
+            <PrimaryButton label="AVALIAR O LIFTRANK" disabled />
+            <ThemedText type="code" style={styles.soon}>
+              EM BREVE · disponível quando o app for publicado
+            </ThemedText>
             <PrimaryButton label="POLÍTICA DE PRIVACIDADE" tone="gold" onPress={handlePrivacy} />
             <ThemedText type="code" style={styles.email}>
               {SUPPORT_EMAIL}
@@ -173,6 +178,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: ARCADE_COLORS.textSecondary,
     marginTop: Spacing.one,
+  },
+  soon: {
+    fontSize: 10,
+    lineHeight: 16,
+    textAlign: 'center',
+    color: ARCADE_COLORS.textSecondary,
   },
   footer: {
     fontSize: 9,

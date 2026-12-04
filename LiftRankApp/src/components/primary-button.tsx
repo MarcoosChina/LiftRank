@@ -12,7 +12,7 @@ export function PrimaryButton({
   tone = 'accent',
 }: {
   label: string;
-  onPress: () => void;
+  onPress?: () => void;
   disabled?: boolean;
   /**
    * 'accent' (padrão) mantém o dourado/laranja do tema, 'primary' usa o roxo
@@ -25,7 +25,11 @@ export function PrimaryButton({
     tone === 'primary' ? theme.primary : tone === 'gold' ? ARCADE_COLORS.accent : theme.accent;
   const labelColor = tone === 'accent' ? theme.accentInk : readableTextColor(backgroundColor);
   return (
-    <Pressable onPress={onPress} disabled={disabled}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      onPress={onPress}
+      disabled={disabled}>
       {({ pressed }) => (
         <ThemedView
           style={[
