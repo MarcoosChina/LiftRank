@@ -23,7 +23,11 @@ export function PrimaryButton({
   const theme = useTheme();
   const backgroundColor =
     tone === 'primary' ? theme.primary : tone === 'gold' ? ARCADE_COLORS.accent : theme.accent;
-  const labelColor = tone === 'accent' ? theme.accentInk : readableTextColor(backgroundColor);
+  const labelColor = disabled
+    ? theme.textSecondary
+    : tone === 'accent'
+      ? theme.accentInk
+      : readableTextColor(backgroundColor);
   return (
     <Pressable
       accessibilityRole="button"
@@ -36,6 +40,8 @@ export function PrimaryButton({
             styles.button,
             {
               backgroundColor: disabled ? theme.backgroundSelected : backgroundColor,
+              borderWidth: disabled ? 1 : 0,
+              borderColor: theme.border,
               opacity: pressed ? 0.7 : 1,
               shadowColor: backgroundColor,
               shadowOpacity: disabled ? 0 : 0.4,
