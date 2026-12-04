@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMemo, useState } from 'react';
 import { format } from 'date-fns';
@@ -8,6 +8,7 @@ import { ptBR } from 'date-fns/locale';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { MenuButton } from '@/components/menu-button';
 import {
   deleteSession,
   getSessionDetail,
@@ -21,12 +22,14 @@ import { useAuthStore } from '@/store/auth-store';
 import { useTheme } from '@/hooks/use-theme';
 import { ARCADE_COLORS, Fonts, Spacing } from '@/constants/theme';
 
-const ICO_HISTORICO = require('../../../assets/images/icones/ico-historico.png');
+const ICO_HISTORICO = require('../../../../assets/images/icones/ico-historico.png');
 
 export default function HistoricoScreen() {
   const db = useSQLiteContext();
   const theme = useTheme();
   const userId = useAuthStore((s) => s.userId) ?? 1;
+  const { width } = useWindowDimensions();
+  const compactHeader = width < 420;
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [sessionDetail, setSessionDetail] = useState<SessionDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
@@ -77,10 +80,20 @@ export default function HistoricoScreen() {
               source={ICO_HISTORICO}
               style={{ width: 24, height: 24, tintColor: ARCADE_COLORS.primary }}
             />
-            <ThemedText type="title" style={{ color: ARCADE_COLORS.textPrimary }}>Histórico</ThemedText>
-            <View style={{ backgroundColor: ARCADE_COLORS.bgCard, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: ARCADE_COLORS.primary }}>
-              <ThemedText type="code" style={{ color: ARCADE_COLORS.primary, fontSize: 10 }}>[ADVENTURE LOG]</ThemedText>
-            </View>
+            <ThemedText
+              type="title"
+              style={{ color: ARCADE_COLORS.textPrimary, flexShrink: 1 }}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}>
+              Histórico
+            </ThemedText>
+            {!compactHeader && (
+              <View style={{ backgroundColor: ARCADE_COLORS.bgCard, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: ARCADE_COLORS.primary }}>
+                <ThemedText type="code" style={{ color: ARCADE_COLORS.primary, fontSize: 10 }}>[ADVENTURE LOG]</ThemedText>
+              </View>
+            )}
+            <MenuButton style={{ marginLeft: 'auto' }} />
           </View>
           <ThemedText type="small" style={{ color: ARCADE_COLORS.textSecondary, marginTop: 2 }}>
             {sessions.data?.length ?? 0} jornadas concluídas

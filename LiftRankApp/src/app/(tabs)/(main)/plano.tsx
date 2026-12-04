@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Chip } from '@/components/chip';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { MenuButton } from '@/components/menu-button';
 import { PrimaryButton } from '@/components/primary-button';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
@@ -39,9 +40,9 @@ import {
 import { useQuery } from '@/hooks/use-query';
 import { useAuthStore } from '@/store/auth-store';
 
-const ICO_PLANO = require('../../../assets/images/icones/ico-plano.png');
-const BANNER_PLANO = require('../../../assets/images/icones/banner-plano.png');
-const PXL_HALTERES = require('../../../assets/images/icones/pxl-halteres.png');
+const ICO_PLANO = require('../../../../assets/images/icones/ico-plano.png');
+const BANNER_PLANO = require('../../../../assets/images/icones/banner-plano.png');
+const PXL_HALTERES = require('../../../../assets/images/icones/pxl-halteres.png');
 
 type DayDef = { label: string; short: string; weekday: number };
 
@@ -316,7 +317,12 @@ export default function PlanoScreen() {
           <View>
             <View style={styles.headerRow}>
               <Image source={ICO_PLANO} style={styles.headerIcon} />
-              <ThemedText type="subtitle" style={styles.headerTitle}>
+              <ThemedText
+                type="subtitle"
+                style={styles.headerTitle}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}>
                 Meu Plano
               </ThemedText>
               <View style={styles.headerBadge}>
@@ -324,6 +330,7 @@ export default function PlanoScreen() {
                   [QUEST LOG]
                 </ThemedText>
               </View>
+              <MenuButton style={{ marginLeft: 'auto' }} />
             </View>
             <ThemedText type="small" style={styles.subtitle}>
               Missões e treinos da semana
