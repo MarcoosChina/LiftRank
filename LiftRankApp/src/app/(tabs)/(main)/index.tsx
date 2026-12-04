@@ -1,13 +1,14 @@
 import * as Haptics from 'expo-haptics';
-import { Link, router } from 'expo-router';
+import { Link } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ElementRef } from 'react';
-import { Alert, Image, Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
 import { Chip } from '@/components/chip';
 import { MascoteAvatar } from '@/components/mascote-avatar';
+import { MenuButton } from '@/components/menu-button';
 import { PrimaryButton } from '@/components/primary-button';
 import { Segmented } from '@/components/segmented';
 import { StatCard } from '@/components/stat-card';
@@ -40,13 +41,12 @@ import { ARCADE_COLORS, Fonts, Spacing } from '@/constants/theme';
 type Kind = 'strength' | 'cardio';
 
 // Ícones pixel art / linha (skill.md §6) — rasterizados de assets/images/arquivos-svg
-const ICO_ENGRENAGEM = require('../../../assets/images/icones/ico-engrenagem.png');
-const ICO_CRONOMETRO = require('../../../assets/images/icones/ico-cronometro.png');
-const PXL_HALTERES = require('../../../assets/images/icones/pxl-halteres.png');
-const PXL_TROFEU = require('../../../assets/images/icones/pxl-trofeu.png');
-const PXL_SETA_FORCA = require('../../../assets/images/icones/pxl-seta-forca.png');
-const PXL_MEDALHA = require('../../../assets/images/icones/pxl-medalha.png');
-const PXL_SETA_CIMA = require('../../../assets/images/icones/pxl-seta-cima.png');
+const ICO_CRONOMETRO = require('../../../../assets/images/icones/ico-cronometro.png');
+const PXL_HALTERES = require('../../../../assets/images/icones/pxl-halteres.png');
+const PXL_TROFEU = require('../../../../assets/images/icones/pxl-trofeu.png');
+const PXL_SETA_FORCA = require('../../../../assets/images/icones/pxl-seta-forca.png');
+const PXL_MEDALHA = require('../../../../assets/images/icones/pxl-medalha.png');
+const PXL_SETA_CIMA = require('../../../../assets/images/icones/pxl-seta-cima.png');
 
 export default function HojeScreen() {
   const db = useSQLiteContext();
@@ -170,24 +170,6 @@ export default function HojeScreen() {
 
   const hasPlan = (planToday.data ?? []).length > 0;
 
-  /** Cabeçalho (skill.md §5.2): engrenagem com ações da conta. */
-  function openSettings() {
-    const isLoggedIn = userId !== null;
-    Alert.alert('Configurações', 'O que você deseja fazer?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: isLoggedIn ? 'Sair da Conta' : 'Entrar ou criar conta',
-        style: isLoggedIn ? 'destructive' : 'default',
-        onPress: () => {
-          if (isLoggedIn) {
-            useAuthStore.getState().clearSession();
-          }
-          router.replace('/(auth)/login');
-        },
-      },
-    ]);
-  }
-
   /** Métricas rápidas da Home (skill.md §5.5): treinos, consistência e força. */
   const quickMetrics = useMemo(() => {
     const list = sessions.data ?? [];
@@ -254,12 +236,7 @@ export default function HojeScreen() {
               <ThemedText style={{ color: '#FFFFFF' }}>Lift</ThemedText>
               <ThemedText style={{ color: ARCADE_COLORS.accent }}>Rank</ThemedText>
             </ThemedText>
-            <Pressable onPress={openSettings} hitSlop={8}>
-              <Image
-                source={ICO_ENGRENAGEM}
-                style={{ width: 22, height: 22, tintColor: theme.textSecondary }}
-              />
-            </Pressable>
+            <MenuButton />
           </View>
           <ThemedText type="small" style={styles.date}>
             {format(new Date(), "EEEE, d 'de' MMMM", { locale: ptBR })}

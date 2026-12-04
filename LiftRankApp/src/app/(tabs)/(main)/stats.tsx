@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { format, startOfWeek, subDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 
 import { Chip } from '@/components/chip';
 import { LineChart, type LineChartPoint } from '@/components/line-chart';
+import { MenuButton } from '@/components/menu-button';
 import { Segmented } from '@/components/segmented';
 import { StatCard } from '@/components/stat-card';
 import { ThemedText } from '@/components/themed-text';
@@ -27,10 +28,10 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useAuthStore } from '@/store/auth-store';
 import { ARCADE_COLORS, Spacing } from '@/constants/theme';
 
-const ICO_STATS = require('../../../assets/images/icones/ico-stats.png');
-const PXL_HALTERES = require('../../../assets/images/icones/pxl-halteres.png');
-const PXL_TROFEU = require('../../../assets/images/icones/pxl-trofeu.png');
-const PXL_SETA_FORCA = require('../../../assets/images/icones/pxl-seta-forca.png');
+const ICO_STATS = require('../../../../assets/images/icones/ico-stats.png');
+const PXL_HALTERES = require('../../../../assets/images/icones/pxl-halteres.png');
+const PXL_TROFEU = require('../../../../assets/images/icones/pxl-trofeu.png');
+const PXL_SETA_FORCA = require('../../../../assets/images/icones/pxl-seta-forca.png');
 
 type Period = 'day' | 'week' | 'month' | 'all';
 
@@ -92,6 +93,8 @@ function MiniStat({
 export default function StatsScreen() {
   const db = useSQLiteContext();
   const userId = useAuthStore((s) => s.userId) ?? 1;
+  const { width } = useWindowDimensions();
+  const compactHeader = width < 340;
   const [period, setPeriod] = useState<Period>('week');
   const [selectedProgExerciseId, setSelectedProgExerciseId] = useState<number | null>(null);
 
@@ -189,14 +192,17 @@ export default function StatsScreen() {
               source={ICO_STATS}
               style={{ width: 24, height: 24, tintColor: ARCADE_COLORS.primary }}
             />
-            <ThemedText type="title" style={{ color: ARCADE_COLORS.text }}>
+            <ThemedText type="title" style={{ color: ARCADE_COLORS.text, flexShrink: 1 }} numberOfLines={1}>
               Stats
             </ThemedText>
-            <View style={styles.badge}>
-              <ThemedText type="code" style={styles.badgeText}>
-                [CHARACTER SHEET]
-              </ThemedText>
-            </View>
+            {!compactHeader && (
+              <View style={styles.badge}>
+                <ThemedText type="code" style={styles.badgeText}>
+                  [CHARACTER SHEET]
+                </ThemedText>
+              </View>
+            )}
+            <MenuButton style={{ marginLeft: 'auto' }} />
           </View>
           <ThemedText type="small" style={styles.subtitle}>
             Sua evolução de herói em números

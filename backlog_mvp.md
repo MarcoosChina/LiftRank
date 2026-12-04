@@ -154,6 +154,9 @@ Este documento define o backlog priorizado para o desenvolvimento, testes e publ
 
 ## Futuras melhorias
 
+> Tarefas de visual e UX (navegação, drawer, identidade e acabamento) ficam no
+> [`backlog_visual.md`](./backlog_visual.md). Este arquivo continua concentrando funcionalidades.
+
 ### - [x] **TF.1: Exportação de Histórico em CSV / Planilha**
 
 - **Prioridade:** Low
