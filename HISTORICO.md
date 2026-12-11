@@ -1,0 +1,157 @@
+# Histórico do LiftRank
+
+> Registro das etapas do projeto: o problema, as decisões, o que foi entregue e como foi
+> validado. Serve para acompanhar a evolução e para apresentar o projeto no futuro.
+
+## Índice
+
+- [Etapa 01 — Drawer lateral, tela Sobre e política publicada](#etapa-01--drawer-lateral-tela-sobre-e-política-publicada)
+
+---
+
+## Etapa 01 — Drawer lateral, tela Sobre e política publicada
+
+**Período:** dezembro de 2026
+**Branch:** `feat/sidebar-drawer`
+**Commits:** `531d6f5` (drawer), `21ed6d3` (botão de avaliação), `a0640ed` (correção do botão)
+e merge `2b8ef1b`
+
+### 1. O problema
+
+O LiftRank tinha quatro abas fixas (Hoje, Plano, Histórico e Stats), todas de uso frequente.
+Faltava um lugar natural para o que é ocasional: conta, suporte e informações do app. Aumentar a
+barra inferior com mais itens deixaria a navegação apertada e lenta justamente durante o treino.
+
+### 2. A decisão
+
+Adotamos o modelo de "menu de pausa" dos jogos: as abas continuam no balcão (acesso rápido) e o
+drawer guarda o que é usado de vez em quando.
+
+| Onde | O que fica | Frequência |
+|---|---|---|
+| Barra inferior | Hoje, Plano, Histórico, Stats | Diária |
+| Drawer | Conta, Sobre, Privacidade, Feedback | Ocasional |
+
+Decisões que acompanharam:
+
+- **Drawer acima das abas:** `(tabs)/_layout.tsx` passou a ser o Drawer, e
+  `(tabs)/(main)/_layout.tsx` mantém o pager e a barra inferior.
+- **Telas secundárias em tela cheia:** Sobre abre sem a barra inferior, como uma tela de menu.
+- **Sem itens "em breve" no menu:** um menu cheio de funções desabilitadas passa a sensação de
+  app incompleto. Por isso o botão de avaliação foi para a tela Sobre, e não para o drawer.
+- **Nada de perfil/configurações no MVP:** ficaram para a v2, para não inflar o menu com telas
+  vazias.
+
+### 3. O que foi entregue
+
+- **Drawer "menu de pausa":** cabeçalho com avatar do mascote, nome (ou "Convidado"), indicador
+  de conta local/modo local, nível e barra de XP reais, recarregados sempre que o menu abre.
+- **Atalhos:** Início, Sobre o app, Política de Privacidade, Enviar feedback e Sair/Entrar (com
+  confirmação).
+- **☰ nas quatro abas:** substituiu a engrenagem da Home; as ações de conta migraram para o
+  rodapé do drawer.
+- **Tela Sobre:** identidade do app, versão, aviso de dados 100% locais e canais de suporte.
+- **Feedback por e-mail:** abre o app de e-mail com assunto e versão preenchidos
+  (`contato.liftrank@gmail.com`). Nada é enviado automaticamente.
+- **Política de Privacidade:** página web publicada (ver seção 4).
+- **Botão "Avaliar o LiftRank":** visível, porém desativado, com a legenda "EM BREVE" (ver
+  seção 5).
+
+### 4. Política de Privacidade e GitHub Pages
+
+**O que é o `docs/privacidade.html`.** É uma página web (HTML), não uma tela do app. Explica
+quais dados o LiftRank usa, que eles ficam apenas no aparelho, que não há nuvem nem analytics,
+como excluir os dados e o contato. O arquivo fica no repositório, dentro de `docs/`.
+
+**O que é o GitHub Pages.** É o serviço gratuito do GitHub que publica arquivos do repositório
+como um site estático. Apontando para `main` / `/docs`, o GitHub serve essa pasta como site:
+
+```text
+main / docs/privacidade.html
+        ↓  GitHub Pages
+https://marcooschina.github.io/LiftRank/privacidade.html
+```
+
+**Por que isso é necessário.** O Google Play exige uma URL pública de política de privacidade no
+cadastro do app, e a App Store também. A mesma URL é usada pelo botão dentro do app e pelo campo
+da loja.
+
+**Como foi ativado.** Repositório → **Settings → Pages** → Source: "Deploy from a branch" →
+Branch `main`, Folder `/docs` → **Save**. A página ficou no ar em 11/12/2026.
+
+**Manutenção.** Se o app passar a enviar dados (por exemplo, sincronização em nuvem), a política
+precisa ser atualizada antes da mudança, porque é ela que vale oficialmente.
+
+### 5. O botão de avaliação
+
+- Fica na tela **Sobre**, no card SUPORTE, entre Feedback e Política de Privacidade.
+- Nasceu **desativado e sem ação**, com a legenda "EM BREVE · disponível quando o app for
+  publicado".
+- **Bug encontrado na validação:** o estado desativado usava texto escuro sobre fundo escuro,
+  deixando o rótulo invisível. Correção: texto em cor secundária e borda sutil.
+- **Plano para ativar:** instalar `expo-store-review`, chamar `isAvailableAsync()` e
+  `requestReview()`, com fallback para a loja. No Android, o pacote já existe
+  (`com.heymar.liftrank`); no iOS, faltam o `bundleIdentifier` e o ID da App Store, que só
+  existem após a publicação.
+
+### 6. Como foi validado
+
+- `npx tsc --noEmit` — tipos.
+- `npx expo lint` — padrões de código.
+- `npx jest --ci` — 29/29 testes.
+- `npx expo export --platform android` — rotas e imports.
+- Teste no aparelho via Expo Go: abrir/fechar o drawer pelo ☰, pela borda, por toque fora e por
+  arrasto; voltar do Android fecha o menu sem sair do app; login/cadastro caindo em Hoje;
+  convidado × conta; botão desativado na tela Sobre.
+
+### 7. Próximos passos
+
+1. Criar o app no Play Console (`com.heymar.liftrank`) e preencher a ficha da loja.
+2. Responder o formulário de Segurança dos dados (dados ficam no dispositivo).
+3. Gerar o build de produção (AAB) com EAS.
+4. Rodar o teste interno e enviar para revisão.
+5. Depois da publicação, ativar o botão de avaliação.
+
+---
+
+## Roteiro rápido de apresentação
+
+1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
+2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
+3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
+4. **Validação:** tipos, lint, 29 testes, export e teste no aparelho.
+5. **Próximo passo:** Play Console, build AAB e publicação.
+
+## Glossário rápido
+
+| Termo | O que é |
+|---|---|
+| **Drawer** | Menu lateral que desliza da borda da tela. |
+| **HTML** | Linguagem de páginas web; o `privacidade.html` é uma página. |
+| **GitHub Pages** | Hospedagem gratuita do GitHub para arquivos estáticos. |
+| **EAS** | Serviço da Expo que gera o build do app na nuvem. |
+| **AAB** | Formato de pacote exigido pelo Google Play. |
+
+---
+
+## Modelo para as próximas etapas
+
+> Copie o bloco abaixo ao registrar uma nova etapa.
+
+```markdown
+## Etapa NN — Título curto
+
+**Período:** ...
+**Branch:** ...
+**Commits:** ...
+
+### 1. O problema
+
+### 2. A decisão
+
+### 3. O que foi entregue
+
+### 4. Como foi validado
+
+### 5. Próximos passos
+```
