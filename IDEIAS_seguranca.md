@@ -1,0 +1,772 @@
+# IDEIAS_seguranca.md
+
+## LiftRank --- Plano de segurança, privacidade e conformidade
+
+**Status do projeto:** em desenvolvimento (uso local)\
+**Plataforma:** React Native + Expo (SDK 58)\
+**Navegação:** Expo Router 58 (confirmado)\
+**Backend/banco:** sem backend; SQLite local (`expo-sqlite`, arquivo `liftrank.db`)\
+**Autenticação atual:** login local em SQLite (SHA-256 + salt por usuário; sessão em `expo-sqlite/kv-store`)\
+**Hospedagem/distribuição:** builds no EAS (AAB para Android); sem backend hospedado; política de privacidade no GitHub Pages\
+**Pagamentos:** assinatura planejada (não implementada)\
+**IA:** integração planejada (não implementada)\
+**Política de Privacidade:** publicada em https://marcooschina.github.io/LiftRank/privacidade.html\
+**Objetivo deste documento:** consolidar os pontos discutidos sobre
+segurança, LGPD, operação e preparação para publicação do LiftRank.
+
+> Este documento é um plano de trabalho e uma lista de recomendações.
+> Não representa certificação de segurança nem parecer jurídico. As
+> decisões sobre bases legais, contratos, políticas e obrigações legais
+> devem ser validadas com profissional qualificado, considerando o
+> funcionamento real do aplicativo e os fornecedores escolhidos.
+
+------------------------------------------------------------------------
+
+## 0. Arquitetura atual confirmada (auditoria)
+
+Esta seção substitui a antiga suposição de que o backend "ainda não seria
+identificado". A arquitetura abaixo foi conferida diretamente no código do
+projeto.
+
+| Camada | Como está hoje | Observação |
+|---|---|---|
+| Aplicativo | React Native 0.88 + React 19.3 + Expo SDK 58 | TypeScript |
+| Navegação | **Expo Router 58** (Stack, Drawer e TopTabs) | Rotas em `src/app/` |
+| Banco | **SQLite local** via `expo-sqlite` (`liftrank.db`) | Dados no aparelho |
+| Tabelas | `users`, `exercises`, `plan`, `sessions`, `sets`, `cardio` | Schema v5, WAL, FKs |
+| Sessão | **`expo-sqlite/kv-store`**, chave `liftrank:auth-session` | Não é token remoto |
+| Autenticação | Login local (SHA-256 + salt por usuário) | Sem e-mail verificado |
+| Backend | **Nenhum** | Sem API, sem nuvem |
+| Build | **EAS Build** (perfis development/preview/production) | Produção = AAB |
+| Distribuição | Google Play | Ainda não publicada |
+| Política de Privacidade | **GitHub Pages** (`main` / `docs`) | Publicada e confirmada em 11/12/2026 |
+
+```text
+App (Expo + React Native + Expo Router)
+        │
+        ├── Dados ──────────► SQLite local (liftrank.db)
+        ├── Sessão ─────────► expo-sqlite/kv-store
+        └── Política ───────► GitHub Pages (docs/privacidade.html)
+
+Sem backend, sem banco na nuvem e sem serviço de autenticação externo.
+```
+
+### O que já existe e o que ainda não existe
+
+| Tema | Situação |
+|---|---|
+| Política de Privacidade publicada | ✅ |
+| Consultas SQL parametrizadas | ✅ |
+| Senha com hash + salt (nunca texto puro) | ✅ |
+| Isolamento por usuário (`user_id`) nas consultas locais | ⚠️ só no cliente |
+| Sessão persistida localmente | ⚠️ sem expiração/renovação |
+| Verificação de e-mail | ❌ |
+| Exclusão de conta | ❌ (só logout) |
+| Rate limiting / bloqueio de tentativas | ❌ |
+| Criptografia do SQLite em repouso | ❌ |
+| Backups automáticos | ❌ (há exportação manual) |
+| Termos de Uso | ❌ |
+| Pagamentos e IA | ❌ (planejados) |
+
+------------------------------------------------------------------------
+
+## 1. Direção recomendada de arquitetura
+
+O projeto **já usa** React Native + Expo com Expo Router e SQLite local.
+A tabela abaixo separa o que está confirmado do que é apenas recomendação
+para uma eventual evolução.
+
+| Componente | Hoje (confirmado) | Recomendado / futuro |
+|---|---|---|
+| Aplicativo | React Native + Expo | — |
+| Navegação | **Expo Router 58** | — |
+| Banco | **SQLite local (`liftrank.db`)** | Avaliar Supabase/PostgreSQL se houver conta entre aparelhos |
+| Autenticação | **Login local (SHA-256 + salt)** | Avaliar Supabase Auth (ou outro provedor) |
+| Autorização | Filtro por `user_id` nas consultas SQLite | RLS no banco, se adotar Supabase |
+| Operações privilegiadas | Calculadas no próprio app (ex.: XP/nível) | Edge Functions/backend para integridade |
+| Armazenamento sensível | **`expo-sqlite/kv-store`** | Avaliar `expo-secure-store` |
+| Build e distribuição | **EAS Build** (produção = AAB) | Publicação nas lojas |
+| Pagamentos | Não implementado | Provedor externo + webhooks no servidor |
+| IA | Não implementado | Provedor externo via backend |
+
+**Importante:** Expo Router, SQLite e EAS Build são tecnologias
+**confirmadas** no projeto. Supabase, RLS, Edge Functions, SecureStore,
+pagamentos e IA são **recomendações futuras**, não o que existe hoje. A
+migração para backend gerenciado só faz sentido se surgir necessidade de
+conta entre aparelhos; hoje os dados são locais por decisão de produto.
+
+### Cuidados específicos do Expo
+
+1.  Hoje a sessão fica em `expo-sqlite/kv-store` (SQLite), não em token
+    remoto. Se surgir autenticação com token, não armazenar em
+    AsyncStorage sem avaliação de risco; avaliar `expo-secure-store`.
+2.  Variáveis com prefixo `EXPO_PUBLIC_` são incorporadas ao aplicativo
+    e não podem conter segredos. **Hoje não há variáveis `EXPO_PUBLIC_`
+    no projeto.**
+3.  Nunca colocar no aplicativo chaves administrativas, `service_role`,
+    segredos de pagamento ou chaves privadas de IA.
+4.  **Pendente no projeto:** hoje existe apenas "Sair da conta". A
+    exclusão de conta ainda precisa ser implementada, junto dos
+    mecanismos externos exigidos pelas lojas.
+5.  O `eas.json` já tem perfis `development`, `preview` e `production`,
+    mas ainda não há separação de segredos/ambientes.
+
+------------------------------------------------------------------------
+
+## 2. Os 40 elementos: avaliação para o LiftRank
+
+As prioridades abaixo são orientativas. "Obrigatório" significa
+requisito fundamental ou obrigação que pode decorrer da legislação e do
+contexto; a aplicabilidade exata precisa ser confirmada. "Condicional"
+depende de funcionalidades e tecnologias adotadas.
+
+### 2.1 Segurança e proteção
+
+| Nº | Elemento | Prioridade | Implementação prevista |
+|---|---|---|---|
+| 1 | Autenticação segura | Essencial | Login seguro, recuperação de conta, verificação de e-mail quando aplicável e gerenciamento de sessões. Avaliar substituir o login próprio por autenticação gerenciada. |
+| 2 | Controle de acesso | Essencial | Cada usuário só pode consultar e alterar seus próprios dados. Aplicar autorização no backend/banco, não apenas na interface. |
+| 3 | Criptografia de dados | Essencial | Usar criptografia em trânsito e em repouso oferecida/configurada nos serviços. Avaliar proteção adicional para dados especialmente sensíveis. |
+| 4 | HTTPS / TLS | Essencial | Toda comunicação externa deve utilizar HTTPS/TLS. |
+| 5 | Hashing de senhas | Essencial se mantiver login próprio | Nunca armazenar senhas em texto puro. Usar algoritmo moderno de hashing de senhas, como Argon2id ou bcrypt, com parâmetros atualizados. Se usar Auth gerenciado, delegar essa função ao provedor. |
+| 6 | SQL Injection | Essencial | Consultas parametrizadas, validação de entradas e uso seguro do banco/ORM. |
+| 7 | XSS / CSRF | Recomendado / condicional | XSS: validar e tratar conteúdo exibido, evitar HTML não confiável. CSRF: avaliar conforme o mecanismo de autenticação e uso de cookies; não aplicar mecanicamente a fluxos que não dependem de cookies. |
+| 8 | Rate Limiting | Essencial | Limitar tentativas de login, recuperação de senha, APIs, operações caras e chamadas de IA. |
+| 9 | Proteção de APIs | Essencial | Autenticação, autorização por recurso, validação de entrada, limites de uso e segredos apenas no servidor. |
+| 10 | Auditoria de dependências | Essencial | Verificar bibliotecas vulneráveis, atualizar dependências e remover pacotes desnecessários. |
+
+#### Situação atual do LiftRank — 2.1
+
+- **#1 Autenticação segura:** login local funciona, mas **não há**
+  verificação de e-mail, expiração/renovação de sessão nem bloqueio por
+  tentativas.
+- **#2 Controle de acesso:** as consultas filtram por `user_id` no
+  SQLite; como não há backend, não existe autorização imposta pelo
+  servidor. O convidado usa `user_id = 1`.
+- **#3 Criptografia:** não há tráfego de dados para servidores (não há
+  API); o SQLite **não é criptografado em repouso**.
+- **#4 HTTPS/TLS:** a única URL externa é a política no GitHub Pages
+  (HTTPS).
+- **#5 Hashing de senhas:** hoje é **SHA-256 + salt por usuário**
+  (`sha256-salt-v1`, via `expo-crypto`), não Argon2id/bcrypt. A senha
+  nunca é gravada em texto puro; recomenda-se migrar para um KDF lento
+  (Argon2id, bcrypt ou PBKDF2) em versão futura.
+- **#6 SQL Injection:** ✅ as consultas usam parâmetros (`?`).
+- **#8 Rate limiting:** ❌ não existe; o login local não tem bloqueio
+  por tentativas.
+- **#9 Proteção de APIs:** não se aplica — não há API.
+- **#10 Auditoria de dependências:** aplicável; rodar `npx expo-doctor`
+  e revisar dependências.
+
+**Exemplos de isolamento que devem ser testados:**
+
+- Usuário A não consegue ler o histórico do usuário B.
+- Usuário A não consegue alterar o XP, nível ou conquistas de B.
+- Alterar um identificador enviado na requisição não permite acessar
+  dados de outra conta.
+- Nenhuma operação sensível confia apenas em validações feitas no
+  aplicativo.
+
+### 2.2 LGPD e privacidade
+
+| Nº | Elemento | Prioridade | Implementação prevista |
+|---|---|---|---|
+| 11 | Política de Privacidade | Essencial | Explicar dados tratados, finalidades, bases legais, compartilhamentos, retenção, direitos e canais de contato. |
+| 12 | Bases legais | Essencial | Mapear a base legal por finalidade. Não usar consentimento como justificativa automática para todo tratamento. Avaliar com cuidado dados pessoais sensíveis. |
+| 13 | Minimização de dados | Essencial | Coletar apenas dados necessários. Evitar CPF, endereço, telefone e localização precisa se não forem necessários. |
+| 14 | Finalidades documentadas | Essencial | Registrar por que cada categoria de dado é coletada e utilizada. |
+| 15 | Gestão de consentimento | Condicional | Quando consentimento for a base legal aplicável, registrar sua versão, finalidade, data e revogação. Separar consentimentos opcionais. |
+| 16 | Política de Cookies | Condicional | Avaliar se o aplicativo, páginas web ou ferramentas integradas utilizam cookies ou tecnologias semelhantes. Documentar e obter escolhas quando exigido. |
+| 17 | Direitos dos titulares | Essencial | Criar canal e processo para atender direitos previstos na LGPD, como confirmação, acesso, correção, informação e demais direitos aplicáveis. |
+| 18 | Exclusão de dados | Essencial | Oferecer solicitação de exclusão da conta e tratar dados associados, observadas hipóteses legais de conservação. |
+| 19 | Retenção de dados | Essencial | Definir prazos e critérios de retenção, descarte e anonimização por categoria de dados. |
+| 20 | Contratos com operadores | Quando houver operadores | Avaliar fornecedores de hospedagem, banco, autenticação, e-mail, pagamentos, analytics e IA; formalizar obrigações de proteção de dados e transferências internacionais quando aplicável. |
+
+#### Situação atual do LiftRank — 2.2
+
+- **#11 Política de Privacidade:** ✅ publicada em
+  `https://marcooschina.github.io/LiftRank/privacidade.html`.
+- **#12–#16 Bases legais, minimização, finalidades, consentimento e
+  cookies:** ainda não formalizados; o app coleta apenas nome, e-mail,
+  senha (hash) e dados de treino.
+- **#17 Direitos dos titulares:** há o e-mail
+  `contato.liftrank@gmail.com` como canal; falta um processo formal.
+- **#18 Exclusão de dados:** ❌ não há exclusão de conta no app; há
+  exclusão de sessões de treino e o logout.
+- **#19 Retenção:** ❌ não definida.
+- **#20 Contratos com operadores:** hoje não há operador de dados
+  pessoais; o único serviço externo é o GitHub Pages (página estática).
+
+#### Categorias de dados previstas
+
+| Categoria | Exemplos | Cuidados |
+|---|---|---|
+| Conta | E-mail, identificador de usuário, credenciais gerenciadas | Acesso restrito; não armazenar senha em texto puro. |
+| Treino | Exercícios, séries, cargas, repetições, datas | Isolamento por usuário e coleta limitada ao necessário. |
+| Gamificação | XP, níveis, conquistas, streaks | Integridade: valores importantes calculados no servidor. |
+| Dados opcionais | Peso, altura, idade ou objetivos | Justificar necessidade e finalidade; tornar opcionais quando possível. |
+| Saúde | Condições ou informações relacionadas à saúde | Podem ser dados pessoais sensíveis; avaliar artigo 11 da LGPD e controles reforçados. |
+| Pagamento | Identificadores de assinatura e estado de cobrança | Preferir provedor; não armazenar dados completos de cartão. |
+| IA | Dados enviados para análise ou recomendações | Minimizar, evitar identificadores diretos e avaliar retenção/uso pelo fornecedor. |
+
+Dados de treino associados a uma pessoa são dados pessoais. Nem todo
+dado de treino é automaticamente dado pessoal sensível, mas informações
+sobre saúde e dados biométricos nas condições legais podem ser
+sensíveis. Adotar abordagem conservadora e avaliar o contexto real.
+
+**Menores de idade:** definir se o LiftRank aceitará crianças ou
+adolescentes. Se aceitar, avaliar especificamente o artigo 14 da LGPD, o
+melhor interesse e salvaguardas apropriadas. Não liberar tratamento de
+dados de saúde de menores sem análise jurídica específica.
+
+#### Funcionalidades de privacidade no aplicativo
+
+**Hoje** não existe uma área "Configurações → Privacidade". O que existe:
+
+- Tela **Sobre** com link para a Política de Privacidade publicada.
+- **Sair da conta** (drawer), que apenas encerra a sessão local.
+- **Exportação manual** de backup do banco e de CSV na tela Stats.
+
+**Ainda falta** (recomendado):
+
+- **Meus dados:** visualizar as informações associadas à conta.
+- **Exportar meus dados:** arquivo estruturado, conforme os direitos
+  aplicáveis.
+- **Gerenciar consentimentos:** quando essa for a base legal.
+- **Excluir minha conta:** processo claro de exclusão (hoje só há
+  logout).
+- **Contato sobre privacidade:** já há o e-mail de suporte; falta
+  formalizar o fluxo.
+
+A exclusão não deve apenas ocultar o perfil. Definir o tratamento no
+banco principal, serviços integrados, fornecedores e backups. Documentar
+eventuais dados que precisem ser conservados por obrigação legal ou
+exercício regular de direitos.
+
+### 2.3 Consumidor e negócios
+
+| Nº | Elemento | Prioridade | Implementação prevista |
+|---|---|---|---|
+| 21 | Termos de Uso | Essencial | Definir regras, responsabilidades, condições e limites do serviço. |
+| 22 | Transparência de preços | Condicional | Exibir preços, período, renovação e condições antes da contratação. |
+| 23 | Cobranças transparentes | Condicional | Informar valor, periodicidade, forma de cobrança e renovação. |
+| 24 | Cancelamento de assinaturas | Condicional | Oferecer fluxo claro e acessível, respeitando regras legais e das lojas. |
+| 25 | Política de reembolso | Condicional | Explicar procedimentos sem limitar direitos previstos na legislação. |
+| 26 | Identificação do fornecedor | Essencial quando aplicável | Identificar o fornecedor e oferecer canais de atendimento e informações exigidas. |
+| 27 | Publicidade transparente | Condicional | Identificar anúncios, patrocínios e conteúdo publicitário. |
+| 28 | Depoimentos autênticos | Condicional | Não fabricar avaliações, depoimentos ou resultados. |
+| 29 | Licenças de uso | Essencial | Conferir licenças de bibliotecas, fontes, ícones, imagens, músicas e conteúdos de terceiros. |
+| 30 | Transparência sobre IA | Condicional | Informar quando IA for utilizada, suas finalidades, limitações e tratamento de dados relevante. |
+
+Cuidados de produto:
+
+- Não prometer resultados físicos ou de saúde.
+- Explicar que XP, níveis e conquistas são elementos de gamificação, não
+  medidas clínicas.
+- Recomendações de IA não devem ser apresentadas como diagnóstico ou
+  substituto de profissional de saúde.
+- Informar limitações relevantes e permitir que o usuário entenda quando
+  está interagindo com IA.
+
+### 2.4 Produção e responsabilidade
+
+| Nº | Elemento | Prioridade | Implementação prevista |
+|---|---|---|---|
+| 31 | Backups automatizados | Essencial na operação | Backups periódicos, protegidos, separados do ambiente principal e com testes de restauração. |
+| 32 | Logs seguros | Essencial na operação | Registrar eventos relevantes sem gravar senhas, tokens, segredos ou dados pessoais desnecessários. |
+| 33 | Monitoramento de ameaças | Recomendado | Alertas para falhas, tentativas suspeitas, abuso e anomalias. |
+| 34 | Resposta a incidentes | Essencial na operação | Procedimento para identificar, conter, investigar, corrigir e documentar incidentes. |
+| 35 | Notificação de incidentes | Quando aplicável | Avaliar risco ou dano relevante e cumprir os deveres e prazos de comunicação aplicáveis à ANPD e aos titulares. |
+| 36 | Testes de segurança | Recomendado | Testar autenticação, autorização, APIs, banco, recuperação de conta e isolamento entre usuários. |
+| 37 | Revisão de código | Recomendado | Revisar alterações e proteger o processo de publicação. |
+| 38 | Privilégios administrativos | Essencial na operação | Acesso mínimo necessário, MFA para administradores e registro de ações privilegiadas. |
+| 39 | Gestão de vulnerabilidades | Essencial na operação | Monitorar alertas, priorizar correções e manter dependências e serviços atualizados. |
+| 40 | Auditoria de conformidade | Recomendado | Revisar periodicamente segurança, privacidade, fornecedores, documentos e processos. |
+
+#### Situação atual do LiftRank — 2.4
+
+- **#31 Backups automatizados:** ❌ não existem. Há **exportação manual**
+  de backup do banco e CSV na tela Stats (`exportDatabaseBackup` e
+  `exportWorkoutsCsv`).
+- **#32 Logs seguros:** só há `console.warn` em desenvolvimento; não há
+  log estruturado nem de produção.
+- **#33 Monitoramento:** ❌ não existe.
+- **#34 Resposta a incidentes:** ❌ não documentada.
+- **#36 Testes de segurança:** há 29 testes funcionais (`jest`), `tsc`,
+  `lint` e `expo export`; **não há** testes específicos de isolamento
+  entre contas, rate limit ou autorização.
+- **#37 Revisão de código:** há fluxo de branch/merge definido no
+  `CONVENTIONS.md`.
+- **#38 Privilégios administrativos:** não há painel/admin nem backend.
+
+#### Backups
+
+- Definir frequência e retenção de acordo com o risco e a necessidade
+  de recuperação.
+- Criptografar backups e restringir o acesso.
+- Manter cópias separadas do ambiente principal.
+- Testar restaurações periodicamente.
+- Definir como pedidos de exclusão serão tratados em backups e quando
+  os dados deixarão de estar disponíveis por expiração das cópias.
+
+#### Incidentes
+
+Manter procedimento documentado para:
+
+1. Identificar e registrar o incidente.
+2. Conter o problema.
+3. Avaliar sistemas, dados e titulares afetados.
+4. Avaliar risco ou dano relevante.
+5. Corrigir a causa e reduzir recorrência.
+6. Comunicar à ANPD e aos titulares quando exigido.
+7. Preservar registros e documentar decisões.
+
+A Resolução CD/ANPD nº 15/2024 estabelece regras para comunicação de
+incidentes. O prazo geral previsto é de três dias úteis para incidentes
+que possam acarretar risco ou dano relevante, com regras específicas
+para agentes de tratamento de pequeno porte que se enquadrem nos
+requisitos aplicáveis. Confirmar a regra vigente e sua aplicabilidade no
+momento de cada incidente.
+
+------------------------------------------------------------------------
+
+## 3. Arquitetura funcional recomendada
+
+### 3.1 Aplicativo e backend
+
+**Hoje (React Native + Expo)**
+
+- Interface com Expo Router.
+- Validação de formulário para experiência do usuário.
+- Dados locais em SQLite (`liftrank.db`), com migrações versionadas
+  (`PRAGMA user_version`, hoje v5).
+- Sessão em `expo-sqlite/kv-store`.
+- Sem `expo-secure-store` instalado no momento.
+
+**Backend e banco (futuro, se necessário)**
+
+- Hoje **não há backend**; todo o processamento é local.
+- Avaliar Supabase/PostgreSQL apenas se surgir conta entre aparelhos ou
+  sincronização.
+- Se adotado: autenticação gerenciada, RLS em tabelas expostas e Edge
+  Functions/backend para operações privilegiadas.
+
+### 3.2 Tabelas atuais (SQLite) e futuras
+
+**Hoje** o banco `liftrank.db` tem estas tabelas:
+
+| Tabela | Finalidade |
+|---|---|
+| `users` | Conta local: nome, e-mail, `password_hash`, `password_salt`, `password_algo`, `created_at`. A coluna legada `password` é mantida vazia. |
+| `exercises` | Catálogo com seed de 27 exercícios (`strength`/`cardio`). |
+| `plan` | Plano semanal por `user_id`/`weekday`/`exercise_id`. |
+| `sessions` | Sessões de treino por `user_id`/`date`. |
+| `sets` | Séries: `session_id`, `exercise_id`, `weight`, `reps`. |
+| `cardio` | Cardio: `session_id`, `exercise_id`, `minutes`. |
+
+Índices: `idx_sets_session`, `idx_cardio_session`, `idx_sessions_user`,
+`idx_plan_user`. Schema versionado em `src/db/migrate.ts` (v5).
+
+**Futuro (não existem hoje):** `profiles`, `workouts`,
+`workout_exercises`, `weekly_plans`, `plan_exercises`, `user_stats`,
+`achievements`, `subscriptions`, `privacy_consents` e
+`account_deletion_requests`. Só criar se a arquitetura mudar para
+backend/sincronização.
+
+Tabelas que contenham dados de usuário devem ter relações e políticas de
+acesso apropriadas. Não copiar SQL de exemplo para produção sem revisar
+chaves, relacionamentos, restrições, índices e políticas.
+
+### 3.3 RLS e isolamento
+
+**Hoje:** não há RLS, porque não há Supabase nem servidor. O isolamento é
+feito nas consultas SQLite, que filtram por `user_id` (o convidado usa
+`user_id = 1`). Como o banco fica no aparelho, alguém com acesso físico
+ao dispositivo poderia manipulá-lo — não há barreira de servidor.
+
+**Se Supabase for adotado:** habilitar RLS em todas as tabelas acessíveis
+por clientes; criar políticas de leitura, inserção, atualização e
+exclusão; validar o vínculo entre `auth.uid()` e o proprietário do
+registro; verificar tabelas relacionadas, views, funções e Storage; nunca
+expor `service_role` no aplicativo; testar com duas contas distintas e
+tentar acessar dados cruzados.
+
+### 3.4 Operações que devem ser controladas no servidor
+
+**Hoje não há servidor.** XP, nível e progresso são calculados no próprio
+app (`computeLevel`/`PlayerHud`) a partir do volume e das sessões locais.
+Não há assinatura, webhook, exclusão de conta remota nem IA.
+
+**Quando houver backend**, estas operações devem sair do cliente:
+
+- Calcular e conceder XP.
+- Alterar níveis e conquistas.
+- Validar recordes e streaks.
+- Alterar privilégios.
+- Criar e atualizar assinaturas.
+- Validar webhooks.
+- Executar exclusão de conta.
+- Fazer chamadas a provedores de IA.
+- Aplicar limites de uso e cobrança.
+
+Não aceitar do aplicativo valores privilegiados como XP total, nível,
+status Premium ou confirmação de pagamento sem validação do servidor.
+
+------------------------------------------------------------------------
+
+## 4. Pagamentos e assinaturas
+
+Implementar quando o modelo comercial estiver definido.
+
+Fluxo recomendado:
+
+1. Usuário escolhe um plano no aplicativo.
+2. Backend verifica a conta e cria a sessão de checkout no provedor.
+3. Provedor processa o pagamento.
+4. Provedor envia webhook ao backend.
+5. Backend valida autenticidade do webhook.
+6. Backend processa o evento de forma idempotente.
+7. Backend atualiza o estado da assinatura.
+8. Aplicativo consulta o estado confirmado no servidor.
+
+Requisitos:
+
+- Não confiar no retorno visual do checkout.
+- Validar assinatura dos webhooks.
+- Tratar eventos duplicados e fora de ordem.
+- Não permitir que o frontend altere o status Premium.
+- Registrar referências e eventos necessários para conciliação.
+- Não armazenar números completos de cartão ou códigos de segurança.
+- Implementar cancelamento e tratamento de falhas de pagamento.
+- Avaliar as regras de cobrança e assinatura das lojas caso a compra
+  seja realizada dentro dos aplicativos.
+
+------------------------------------------------------------------------
+
+## 5. Integração com IA
+
+A IA deve ser acessada por uma camada de backend, nunca diretamente com
+chave privada no aplicativo.
+
+Fluxo:
+
+1. Aplicativo envia solicitação autenticada.
+2. Backend verifica identidade, autorização e limites.
+3. Backend seleciona apenas os dados necessários.
+4. Backend remove identificadores desnecessários.
+5. Backend chama o provedor de IA.
+6. Backend valida e filtra a resposta.
+7. Aplicativo recebe o resultado.
+
+Cuidados:
+
+- Não enviar e-mail, nome completo, CPF, dados de pagamento ou
+  identificadores sem necessidade.
+- Avaliar retenção, localização, subprocessadores e uso dos dados pelo
+  provedor.
+- Verificar se dados podem ser usados para treinamento pelo fornecedor e
+  configurar opções apropriadas.
+- Documentar compartilhamento e transferências internacionais quando
+  aplicável.
+- Limitar custos e quantidade de chamadas.
+- Não permitir que a IA altere diretamente XP, níveis, pagamentos ou
+  permissões.
+- Tratar recomendações de exercício como informativas, não como
+  diagnóstico ou prescrição médica.
+- Fazer avaliação adicional se a IA receber dados de saúde ou dados de
+  menores.
+
+------------------------------------------------------------------------
+
+## 6. Roadmap de implementação
+
+A ordem abaixo é a sequência sugerida. Não iniciar migrações destrutivas
+antes de identificar a arquitetura e fazer cópias de segurança.
+
+### Fase 0 --- Descoberta e inventário (concluída em 14/12/2026)
+
+- [x] Identificar backend e banco atuais. → Sem backend; SQLite local
+  (`liftrank.db`, `expo-sqlite`).
+- [x] Identificar onde os dados de treino são persistidos. → SQLite
+  local, tabelas `plan`, `sessions`, `sets`, `cardio` e `exercises`.
+- [x] Identificar serviço de hospedagem e publicação. → Builds no EAS;
+  sem backend hospedado; política no GitHub Pages.
+- [x] Identificar biblioteca e fluxo de autenticação. → Login local
+  (SHA-256 + salt) em SQLite; sessão em `expo-sqlite/kv-store`.
+- [x] Identificar Expo Router ou React Navigation. → **Expo Router 58**
+  (que usa React Navigation internamente).
+- [x] Identificar serviços externos e variáveis de ambiente. → Apenas a
+  URL da política no GitHub Pages; nenhuma variável `EXPO_PUBLIC_`.
+- [x] Verificar se já existem usuários ou dados que precisam ser
+  preservados. → Dados são locais por aparelho; não há nuvem a migrar.
+- [x] Mapear os fluxos atuais do aplicativo. → Abas Hoje/Plano/
+  Histórico/Stats + drawer (Sobre, Privacidade, Feedback, Sair/Entrar).
+
+### Fase 1 --- Fundação técnica
+
+- [ ] Decidir se mantém o backend atual ou migra.
+- [ ] Separar desenvolvimento, homologação e produção.
+- [ ] Documentar modelo de dados.
+- [ ] Versionar migrações.
+- [ ] Configurar HTTPS e domínios.
+- [ ] Configurar gestão segura de segredos.
+- [ ] Configurar backups iniciais.
+
+### Fase 2 --- Identidade e autorização
+
+- [ ] Escolher autenticação gerenciada ou revisar o login próprio.
+- [ ] Implementar cadastro, login, recuperação e encerramento de
+  sessão.
+- [ ] Configurar confirmação de e-mail quando aplicável.
+- [ ] Implementar expiração e renovação de sessão.
+- [ ] Implementar autorização por usuário no backend/banco.
+- [ ] Habilitar e revisar RLS, se usar Supabase.
+- [ ] Implementar MFA para administradores.
+- [ ] Testar isolamento entre duas contas.
+
+> **Hoje:** cadastro, login, reset local e logout já existem; faltam
+> verificação de e-mail, expiração de sessão e exclusão de conta.
+
+### Fase 3 --- APIs e integridade
+
+- [ ] Validar entradas no servidor.
+- [ ] Implementar rate limiting.
+- [ ] Revisar CORS e CSP onde aplicáveis.
+- [ ] Avaliar CSRF conforme o mecanismo de autenticação.
+- [ ] Proteger endpoints e operações privilegiadas.
+- [ ] Mover cálculo de XP e conquistas para o servidor.
+- [ ] Remover segredos do bundle do aplicativo.
+- [ ] Auditar dependências.
+
+> **Hoje:** não há API; o cálculo de XP/nível é local. Não há segredos no
+> bundle.
+
+### Fase 4 --- LGPD e direitos
+
+- [ ] Criar inventário/mapa de dados.
+- [ ] Definir finalidade e base legal por operação.
+- [ ] Avaliar dados sensíveis e dados de menores.
+- [ ] Definir retenção e descarte.
+- [ ] Preparar Política de Privacidade.
+- [ ] Preparar Termos de Uso.
+- [ ] Criar canal de privacidade.
+- [ ] Implementar consulta e correção de dados.
+- [ ] Implementar exportação.
+- [ ] Implementar solicitação de exclusão.
+- [ ] Definir tratamento de dados em backups e fornecedores.
+- [ ] Formalizar contratos e avaliações de operadores.
+
+> **Hoje:** a Política de Privacidade já está publicada; faltam Termos de
+> Uso, exportação/exclusão de conta e mapa de dados formal.
+
+### Fase 5 --- Operação segura
+
+- [ ] Configurar logs sem segredos.
+- [ ] Configurar monitoramento e alertas.
+- [ ] Criar plano de resposta a incidentes.
+- [ ] Definir processo de comunicação quando aplicável.
+- [ ] Testar restauração de backup.
+- [ ] Definir gestão de vulnerabilidades.
+- [ ] Revisar privilégios administrativos.
+- [ ] Fazer revisão de código.
+
+> **Hoje:** não há logs de produção, monitoramento, plano de incidentes
+> nem backup automático.
+
+### Fase 6 --- Monetização
+
+- [ ] Selecionar provedor de pagamentos.
+- [ ] Definir planos, preços e renovação.
+- [ ] Implementar checkout.
+- [ ] Validar webhooks no servidor.
+- [ ] Implementar idempotência.
+- [ ] Implementar cancelamento e tratamento de falhas.
+- [ ] Preparar informações de cobrança e reembolso.
+
+### Fase 7 --- IA
+
+- [ ] Selecionar provedor.
+- [ ] Avaliar termos, retenção e subprocessadores.
+- [ ] Criar camada de backend.
+- [ ] Definir dados permitidos para envio.
+- [ ] Minimizar e, quando possível, desidentificar dados.
+- [ ] Implementar limites e monitoramento de custos.
+- [ ] Documentar o uso de IA para o usuário.
+- [ ] Testar respostas e limitações.
+
+### Fase 8 --- Auditoria e lançamento
+
+- [ ] Testar autenticação e recuperação de conta.
+- [ ] Testar isolamento entre usuários.
+- [ ] Testar APIs e operações privilegiadas.
+- [ ] Testar exclusão e exportação.
+- [ ] Testar backups e restauração.
+- [ ] Revisar dependências e configurações.
+- [ ] Revisar documentos jurídicos.
+- [ ] Verificar requisitos de privacidade das lojas.
+- [ ] Realizar revisão técnica de segurança.
+- [ ] Registrar riscos residuais e decisões de lançamento.
+
+------------------------------------------------------------------------
+
+## 7. Checklist de aprovação antes do lançamento
+
+> Legenda: `[x]` feito · `[~]` parcial · `[ ]` pendente.
+
+### Arquitetura
+
+- [x] Backend e banco identificados. → Sem backend; SQLite local
+  (`liftrank.db`).
+- [ ] Ambientes separados. (EAS tem perfis, mas falta separar segredos.)
+- [x] Banco estruturado e documentado. → Schema v5 em `src/db/migrate.ts`.
+
+### Segurança
+
+- [~] Autenticação segura. → Login local com SHA-256 + salt; faltam
+  verificação de e-mail e expiração de sessão.
+- [~] RLS ou autorização equivalente em todas as tabelas/recursos
+  expostos. → Hoje: filtro por `user_id` no SQLite; sem RLS.
+- [ ] Testes de isolamento entre usuários. (Não há testes específicos.)
+- [x] Segredos fora do aplicativo. → Não há chaves/segredos no bundle.
+- [ ] Rate limiting. (Não existe.)
+- [~] HTTPS e validação das APIs. → Não há API; a única URL externa é
+  HTTPS (GitHub Pages).
+- [ ] MFA administrativo. (Não há painel administrativo.)
+
+### LGPD
+
+- [ ] Mapa de dados documentado. → As seções 0 e 3.2 descrevem o modelo;
+  falta formalizar como inventário LGPD.
+- [ ] Bases legais definidas por finalidade.
+- [x] Política de Privacidade publicada. →
+  https://marcooschina.github.io/LiftRank/privacidade.html
+- [ ] Termos de Uso publicados.
+- [ ] Exportação e exclusão implementadas. → Há exportação manual de
+  backup/CSV; exclusão de conta não existe.
+- [ ] Retenção definida.
+- [~] Canal de atendimento aos titulares. → E-mail
+  `contato.liftrank@gmail.com`; falta processo formal.
+
+### Operação
+
+- [ ] Backups e restauração testados. → Só exportação manual.
+- [ ] Logs protegidos. → Só `console.warn` em desenvolvimento.
+- [ ] Monitoramento ativo.
+- [ ] Plano de incidentes documentado.
+- [ ] Dependências auditadas. → Rodar `npx expo-doctor`.
+
+### Comercial e IA
+
+- [ ] Pagamentos validados no backend. (Não implementado; sem backend.)
+- [ ] Cancelamento funcional.
+- [ ] Fornecedores e operadores avaliados. (Único serviço externo:
+  GitHub Pages.)
+- [ ] IA protegida por backend. (Não implementado.)
+- [ ] Regras de tratamento de dados na IA documentadas.
+
+Marcar um item como concluído exige evidência, configuração implantada e
+teste correspondente. A checklist não é certificação.
+
+------------------------------------------------------------------------
+
+## 8. Referências oficiais e técnicas
+
+Consultar sempre a documentação vigente antes de implementar:
+
+### LGPD e ANPD
+
+- Lei nº 13.709/2018 --- LGPD:
+  https://www.planalto.gov.br/ccivil_03/\_ato2015-2018/2018/lei/l13709.htm
+- Portal da ANPD: https://www.gov.br/anpd/pt-br
+- Resolução CD/ANPD nº 15/2024 --- Regulamento de Comunicação de
+  Incidente de Segurança: https://www.gov.br/anpd/pt-br
+- Guias e materiais para agentes de tratamento de pequeno porte:
+  https://www.gov.br/anpd/pt-br
+
+### Expo
+
+- Expo Docs: https://docs.expo.dev/
+- SecureStore: https://docs.expo.dev/versions/latest/sdk/securestore/
+- EAS Build: https://docs.expo.dev/build/introduction/
+
+### Supabase (se escolhido)
+
+- Documentação: https://supabase.com/docs
+- Auth: https://supabase.com/docs/guides/auth
+- Row Level Security:
+  https://supabase.com/docs/guides/database/postgres/row-level-security
+- Edge Functions: https://supabase.com/docs/guides/functions
+
+### Segurança de aplicações
+
+- OWASP Application Security Verification Standard:
+  https://owasp.org/www-project-application-security-verification-standard/
+- OWASP Mobile Application Security: https://mas.owasp.org/
+
+### Lojas
+
+- Google Play --- requisitos de exclusão de conta:
+  https://support.google.com/googleplay/android-developer/answer/13327111
+- Apple --- Account Deletion:
+  https://developer.apple.com/support/offering-account-deletion-in-your-app/
+
+------------------------------------------------------------------------
+
+## 9. Auditoria do projeto atual (realizada em 14/12/2026)
+
+A auditoria que este documento recomendava já foi feita. Resumo:
+
+**1. Diagrama da arquitetura atual**
+
+```text
+App (Expo SDK 58 + React Native 0.88 + Expo Router 58)
+   ├── Dados ───────► SQLite local (liftrank.db, schema v5)
+   ├── Sessão ──────► expo-sqlite/kv-store (chave liftrank:auth-session)
+   └── Política ────► GitHub Pages (docs/privacidade.html)
+
+Backend: nenhum. Nuvem: nenhuma. Autenticação externa: nenhuma.
+```
+
+**2. Inventário de dados e serviços**
+
+- Dados de conta: nome, e-mail e hash+salt da senha (tabela `users`).
+- Dados de treino: plano, sessões, séries, cardio e catálogo de
+  exercícios.
+- Serviço externo: apenas o GitHub Pages, que hospeda a política
+  estática.
+- Build: EAS (nuvem da Expo); distribuição: Google Play (pendente).
+
+**3. Riscos encontrados (por gravidade)**
+
+| Gravidade | Risco |
+|---|---|
+| Alta | Reset de senha local não prova posse do e-mail (qualquer um com acesso ao aparelho troca a senha). |
+| Alta | Sem exclusão de conta no app; a Play Store exige esse fluxo. |
+| Média | Banco SQLite não criptografado em repouso; acesso físico ao aparelho expõe os dados. |
+| Média | Sem verificação de e-mail, expiração de sessão ou bloqueio por tentativas. |
+| Baixa | Sem backup automático (existe exportação manual). |
+| Baixa | Sem Termos de Uso publicados. |
+
+**4. Decisão sobre backend**
+
+Manter **sem backend** por enquanto: o produto é local por decisão e a
+política de privacidade declara isso. Migrar para Supabase/PostgreSQL só
+se houver requisito real de conta entre aparelhos ou sincronização.
+
+**5. Plano incremental**
+
+1. Exclusão de conta + Termos de Uso (exigências de loja).
+2. Endurecer autenticação local (KDF lento, bloqueio de tentativas).
+3. Migrar a sessão para `expo-secure-store`, se aplicável.
+4. Só então avaliar backend/RLS/pagamentos/IA.
+
+**6. Testes necessários**
+
+- Isolamento entre duas contas locais.
+- Exclusão de conta e exportação de dados.
+- Fluxo de login/reset e bloqueio por tentativas.
+- Regressão funcional (`tsc`, `lint`, `jest`, `expo export`).
+
+**Princípio orientador:** preservar o que já funciona no LiftRank,
+corrigir riscos prioritários e construir uma base segura antes de abrir
+o aplicativo ao público.
