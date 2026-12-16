@@ -6,6 +6,7 @@
 ## Índice
 
 - [Etapa 01 — Drawer lateral, tela Sobre e política publicada](#etapa-01--drawer-lateral-tela-sobre-e-política-publicada)
+- [Etapa 02 — Backlog de segurança e backup do Android desativado](#etapa-02--backlog-de-segurança-e-backup-do-android-desativado)
 
 ---
 
@@ -114,6 +115,53 @@ precisa ser atualizada antes da mudança, porque é ela que vale oficialmente.
 
 ---
 
+## Etapa 02 — Backlog de segurança e backup do Android desativado
+
+**Período:** dezembro de 2026
+**Branch:** `chore/atualizar-docs-seguranca`
+**Commits:** `ef5fb79` (allowBackup) e merge `8fc85f6`
+
+### 1. O problema
+
+A auditoria de segurança mostrou que o Android copiava os dados do app para o Google Drive por
+padrão (`android:allowBackup="true"`), incluindo o banco com e-mail, hash de senha e treinos.
+A Política de Privacidade afirma o contrário: que nada sai do aparelho e que não há backup em
+nuvem. Além disso, não havia um lugar único que dissesse o que falta em segurança, em que
+ordem e por quê.
+
+### 2. A decisão
+
+- **Desativar o backup do sistema** (`android.allowBackup: false`) em vez de reescrever a
+  política. Assim a promessa do app continua verdadeira e a exclusão de dados segue definitiva.
+- **Criar um backlog** (`backlog_seguranca.md`) com 27 itens em P0–P3, cada um com motivo,
+  ação, critério de conclusão e esforço.
+
+### 3. O que foi entregue
+
+- `LiftRankApp/app.json`: `"allowBackup": false`.
+- `backlog_seguranca.md`: índice completo, status, próximo item e detalhes dos 27 itens.
+- `IDEIAS_seguranca.md`: backup do Android registrado na arquitetura, no checklist e na
+  auditoria.
+- Este registro.
+
+### 4. Como foi validado
+
+- `npx expo config --type introspect` → `'android:allowBackup': 'false'`.
+- `npx expo lint` → sem erros.
+- `npx jest --ci` → 29/29.
+- `npx tsc --noEmit` → falha **pré-existente** em rotas tipadas
+  (`router.replace('/(tabs)')`), registrada para correção separada.
+- A flag só vale em build novo; o app já instalado mantém o comportamento antigo até atualizar.
+
+### 5. Próximos passos
+
+1. Corrigir as rotas tipadas (`bugfix/rotas-tipadas`).
+2. S-02: exclusão de conta no app.
+3. S-03: recuperação de senha com prova de posse.
+4. S-04/S-05: política e Segurança dos dados no Play Console.
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
@@ -131,6 +179,7 @@ precisa ser atualizada antes da mudança, porque é ela que vale oficialmente.
 | **GitHub Pages** | Hospedagem gratuita do GitHub para arquivos estáticos. |
 | **EAS** | Serviço da Expo que gera o build do app na nuvem. |
 | **AAB** | Formato de pacote exigido pelo Google Play. |
+| **allowBackup** | Flag do Android que permite ao sistema copiar os dados do app para o Google Drive. |
 
 ---
 
