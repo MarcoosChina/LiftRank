@@ -35,7 +35,7 @@ export default function SignupScreen() {
     useAuthStore.getState().setSession({ id: res.userId, name, email });
     setError('');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    router.replace('/(tabs)');
+    router.replace('/');
   }
 
   return (
