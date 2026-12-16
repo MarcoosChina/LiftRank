@@ -1,3 +1,5 @@
+import { pbkdf2Async } from '@noble/hashes/pbkdf2.js';
+import { sha256 } from '@noble/hashes/sha2.js';
 import {
   CryptoDigestAlgorithm,
   CryptoEncoding,
@@ -9,10 +11,23 @@ import {
  * Versionamento do algoritmo de hash. Novos formatos devem usar um novo
  * identificador para permitir rehash transparente no login.
  */
-export const PASSWORD_ALGO = 'sha256-salt-v1';
+export const PASSWORD_ALGO = 'pbkdf2-sha256-v2';
+
+/** Formato antigo (SHA-256 rápido), mantido só para validar e migrar contas. */
+export const LEGACY_PASSWORD_ALGO = 'sha256-salt-v1';
 
 /** 16 bytes de salt aleatório (32 caracteres em hex). */
 export const SALT_BYTES = 16;
+
+/** 32 bytes de chave derivada (64 caracteres em hex). */
+export const HASH_BYTES = 32;
+
+/**
+ * Custo do PBKDF2-HMAC-SHA256. Escolhido para equilibrar segurança e tempo
+ * de login em JavaScript no aparelho; aumentar exige uma nova versão de
+ * `PASSWORD_ALGO` para que o rehash aconteça no próximo login.
+ */
+export const PBKDF2_ITERATIONS = 210_000;
 
 export interface PasswordHash {
   hash: string;
@@ -28,17 +43,55 @@ function toHex(bytes: Uint8Array): string {
   return out;
 }
 
+function fromHex(hex: string): Uint8Array | null {
+  if (hex.length % 2 !== 0 || !/^[0-9a-f]+$/i.test(hex)) {
+    return null;
+  }
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i += 1) {
+    bytes[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return bytes;
+}
+
 export async function generateSalt(): Promise<string> {
   const bytes = await getRandomBytesAsync(SALT_BYTES);
   return toHex(bytes);
 }
 
-function digest(algo: string, salt: string, password: string): Promise<string> {
+async function legacyDigest(salt: string, password: string): Promise<string> {
   return digestStringAsync(
     CryptoDigestAlgorithm.SHA256,
-    `${algo}:${salt}:${password}`,
+    `${LEGACY_PASSWORD_ALGO}:${salt}:${password}`,
     { encoding: CryptoEncoding.HEX },
   );
+}
+
+async function pbkdf2Digest(password: string, salt: string): Promise<string | null> {
+  const saltBytes = fromHex(salt);
+  if (!saltBytes) {
+    return null;
+  }
+  const derived = await pbkdf2Async(sha256, password, saltBytes, {
+    c: PBKDF2_ITERATIONS,
+    dkLen: HASH_BYTES,
+    asyncTick: 10,
+  });
+  return toHex(derived);
+}
+
+async function computeHash(
+  algo: string,
+  salt: string,
+  password: string,
+): Promise<string | null> {
+  if (algo === PASSWORD_ALGO) {
+    return pbkdf2Digest(password, salt);
+  }
+  if (algo === LEGACY_PASSWORD_ALGO) {
+    return legacyDigest(salt, password);
+  }
+  return null;
 }
 
 /**
@@ -51,7 +104,12 @@ export async function hashPassword(
   algo: string = PASSWORD_ALGO,
 ): Promise<PasswordHash> {
   const usedSalt = salt ?? (await generateSalt());
-  const hash = await digest(algo, usedSalt, password);
+  const hash = await computeHash(algo, usedSalt, password);
+  if (hash === null) {
+    throw new Error(
+      algo === PASSWORD_ALGO ? 'Salt inválido.' : 'Algoritmo de senha não suportado.',
+    );
+  }
   return { hash, salt: usedSalt, algo };
 }
 
@@ -75,6 +133,14 @@ export async function verifyPassword(
   if (!stored.hash || !stored.salt || !stored.algo) {
     return false;
   }
-  const computed = await digest(stored.algo, stored.salt, password);
-  return constantTimeEquals(computed, stored.hash);
+  try {
+    const computed = await computeHash(stored.algo, stored.salt, password);
+    if (computed === null) {
+      return false;
+    }
+    return constantTimeEquals(computed, stored.hash);
+  } catch {
+    // Hash/salt corrompido ou formato desconhecido deve negar o acesso.
+    return false;
+  }
 }
