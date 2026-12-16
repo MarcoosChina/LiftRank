@@ -6,7 +6,7 @@
 **Plataforma:** React Native + Expo (SDK 58)\
 **Navegação:** Expo Router 58 (confirmado)\
 **Backend/banco:** sem backend; SQLite local (`expo-sqlite`, arquivo `liftrank.db`)\
-**Autenticação atual:** login local em SQLite (SHA-256 + salt por usuário; sessão em `expo-sqlite/kv-store`)\
+**Autenticação atual:** login local em SQLite (PBKDF2-HMAC-SHA256 com 210 mil iterações + salt por usuário; contas antigas migram no login; sessão em `expo-sqlite/kv-store`)\
 **Hospedagem/distribuição:** builds no EAS (AAB para Android); sem backend hospedado; política de privacidade no GitHub Pages\
 **Pagamentos:** assinatura planejada (não implementada)\
 **IA:** integração planejada (não implementada)\
@@ -36,7 +36,7 @@ projeto.
 | Banco | **SQLite local** via `expo-sqlite` (`liftrank.db`) | Dados no aparelho |
 | Tabelas | `users`, `exercises`, `plan`, `sessions`, `sets`, `cardio` | Schema v5, WAL, FKs |
 | Sessão | **`expo-sqlite/kv-store`**, chave `liftrank:auth-session` | Não é token remoto |
-| Autenticação | Login local (SHA-256 + salt por usuário) | Sem e-mail verificado |
+| Autenticação | Login local (PBKDF2-HMAC-SHA256 + salt por usuário) | Sem e-mail verificado |
 | Backup do sistema | **Desativado** (`android.allowBackup: false`) | Android não copia o banco para o Google Drive |
 | Backend | **Nenhum** | Sem API, sem nuvem |
 | Build | **EAS Build** (perfis development/preview/production) | Produção = AAB |
@@ -86,7 +86,7 @@ para uma eventual evolução.
 | Aplicativo | React Native + Expo | — |
 | Navegação | **Expo Router 58** | — |
 | Banco | **SQLite local (`liftrank.db`)** | Avaliar Supabase/PostgreSQL se houver conta entre aparelhos |
-| Autenticação | **Login local (SHA-256 + salt)** | Avaliar Supabase Auth (ou outro provedor) |
+| Autenticação | **Login local (PBKDF2-HMAC-SHA256 + salt)** | Avaliar Supabase Auth (ou outro provedor) |
 | Autorização | Filtro por `user_id` nas consultas SQLite | RLS no banco, se adotar Supabase |
 | Operações privilegiadas | Calculadas no próprio app (ex.: XP/nível) | Edge Functions/backend para integridade |
 | Armazenamento sensível | **`expo-sqlite/kv-store`** | Avaliar `expo-secure-store` |
@@ -156,10 +156,11 @@ depende de funcionalidades e tecnologias adotadas.
   API); o SQLite **não é criptografado em repouso**.
 - **#4 HTTPS/TLS:** a única URL externa é a política no GitHub Pages
   (HTTPS).
-- **#5 Hashing de senhas:** hoje é **SHA-256 + salt por usuário**
-  (`sha256-salt-v1`, via `expo-crypto`), não Argon2id/bcrypt. A senha
-  nunca é gravada em texto puro; recomenda-se migrar para um KDF lento
-  (Argon2id, bcrypt ou PBKDF2) em versão futura.
+- **#5 Hashing de senhas:** ✅ **PBKDF2-HMAC-SHA256 + salt por usuário**
+  (`pbkdf2-sha256-v2`, 210 mil iterações, via `@noble/hashes`; S-07).
+  Contas antigas em `sha256-salt-v1` ou texto puro continuam entrando e
+  são migradas com rehash transparente no login. Não é Argon2id/bcrypt;
+  aumentar o custo exige nova versão de algoritmo.
 - **#6 SQL Injection:** ✅ as consultas usam parâmetros (`?`).
 - **#8 Rate limiting:** ❌ não existe; o login local não tem bloqueio
   por tentativas.
@@ -311,7 +312,7 @@ Cuidados de produto:
   log estruturado nem de produção.
 - **#33 Monitoramento:** ❌ não existe.
 - **#34 Resposta a incidentes:** ❌ não documentada.
-- **#36 Testes de segurança:** há 42 testes funcionais (`jest`), `tsc`,
+- **#36 Testes de segurança:** há 52 testes funcionais (`jest`), `tsc`,
   `lint` e `expo export`; **não há** testes específicos de isolamento
   entre contas, rate limit ou autorização.
 - **#37 Revisão de código:** há fluxo de branch/merge definido no
@@ -511,7 +512,7 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [x] Identificar serviço de hospedagem e publicação. → Builds no EAS;
   sem backend hospedado; política no GitHub Pages.
 - [x] Identificar biblioteca e fluxo de autenticação. → Login local
-  (SHA-256 + salt) em SQLite; sessão em `expo-sqlite/kv-store`.
+  (PBKDF2-HMAC-SHA256 + salt) em SQLite; sessão em `expo-sqlite/kv-store`.
 - [x] Identificar Expo Router ou React Navigation. → **Expo Router 58**
   (que usa React Navigation internamente).
 - [x] Identificar serviços externos e variáveis de ambiente. → Apenas a
@@ -545,8 +546,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 
 > **Hoje:** cadastro, login, alteração de senha autenticada (exige a
 > senha atual), logout e exclusão de conta já existem; não há reset por
-> e-mail (o app é local). Faltam verificação de e-mail, expiração de
-> sessão e KDF lento.
+> e-mail (o app é local). O hash usa PBKDF2-HMAC-SHA256 (S-07) e contas
+> antigas migram no login. Faltam verificação de e-mail, expiração de
+> sessão e bloqueio por tentativas.
 
 ### Fase 3 --- APIs e integridade
 
@@ -645,8 +647,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 
 ### Segurança
 
-- [~] Autenticação segura. → Login local com SHA-256 + salt; faltam
-  verificação de e-mail e expiração de sessão.
+- [~] Autenticação segura. → Login local com PBKDF2-HMAC-SHA256 + salt
+  (S-07); faltam verificação de e-mail, expiração de sessão e bloqueio
+  por tentativas.
 - [~] RLS ou autorização equivalente em todas as tabelas/recursos
   expostos. → Hoje: filtro por `user_id` no SQLite; sem RLS.
 - [ ] Testes de isolamento entre usuários. (Não há testes específicos.)
@@ -791,11 +794,13 @@ exclusão de conta local no drawer (S-02, cascata + sessão limpa);
 alteração de senha autenticada e reset sem credencial removido (S-03);
 política de privacidade revisada com backup, exportação, exclusão, retenção,
 LGPD e prazos de contato (S-04); página web de exclusão de conta publicada e
-linkada na política (S-06).
+linkada na política (S-06); hash de senha migrado para PBKDF2-HMAC-SHA256
+(210 mil iterações) com rehash transparente no login (S-07).
 
 1. Preencher a Play Console (S-05, bloqueado por acesso), copiando a URL da
    página de exclusão; publicar Termos de Uso (S-08).
-2. Endurecer autenticação local (S-07 KDF lento, bloqueio de tentativas).
+2. Endurecer autenticação local (S-09 política de senha, S-15 bloqueio por
+   tentativas).
 3. Migrar a sessão para `expo-secure-store`, se aplicável.
 4. Só então avaliar backend/RLS/pagamentos/IA.
 

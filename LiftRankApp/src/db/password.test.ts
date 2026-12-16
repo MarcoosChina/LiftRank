@@ -1,8 +1,11 @@
 import {
   constantTimeEquals,
   generateSalt,
+  HASH_BYTES,
   hashPassword,
+  LEGACY_PASSWORD_ALGO,
   PASSWORD_ALGO,
+  PBKDF2_ITERATIONS,
   SALT_BYTES,
   verifyPassword,
 } from './password';
@@ -69,6 +72,54 @@ describe('password hashing', () => {
   it('rejeita hash ausente', async () => {
     await expect(
       verifyPassword('senha-secreta', { hash: '', salt: '', algo: '' }),
+    ).resolves.toBe(false);
+  });
+
+  it('é compatível com PBKDF2-HMAC-SHA256 (vetor conferido com Node)', async () => {
+    const nodeCrypto = jest.requireActual('crypto');
+    const password = 'senha-secreta';
+    const salt = '000102030405060708090a0b0c0d0e0f';
+    const saltBytes = Uint8Array.from({ length: 16 }, (_, i) => i);
+    const expected = nodeCrypto
+      .pbkdf2Sync(password, saltBytes, PBKDF2_ITERATIONS, HASH_BYTES, 'sha256')
+      .toString('hex');
+
+    const stored = await hashPassword(password, salt);
+
+    expect(stored.algo).toBe(PASSWORD_ALGO);
+    expect(stored.hash).toBe(expected);
+    await expect(verifyPassword(password, stored)).resolves.toBe(true);
+  });
+
+  it('valida contas no formato legado sha256-salt-v1', async () => {
+    const nodeCrypto = jest.requireActual('crypto');
+    const password = 'senha-legada';
+    const salt = '0123456789abcdef0123456789abcdef';
+    const hash = nodeCrypto
+      .createHash('sha256')
+      .update(`${LEGACY_PASSWORD_ALGO}:${salt}:${password}`, 'utf8')
+      .digest('hex');
+
+    await expect(
+      verifyPassword(password, { hash, salt, algo: LEGACY_PASSWORD_ALGO }),
+    ).resolves.toBe(true);
+    await expect(
+      verifyPassword('senha-errada', { hash, salt, algo: LEGACY_PASSWORD_ALGO }),
+    ).resolves.toBe(false);
+  });
+
+  it('rejeita salt malformado e algoritmo desconhecido ao gerar hash', async () => {
+    await expect(hashPassword('senha', 'xyz')).rejects.toThrow('Salt inválido.');
+    await expect(
+      hashPassword('senha', '0123456789abcdef0123456789abcdef', 'algo-inexistente'),
+    ).rejects.toThrow('Algoritmo de senha não suportado.');
+  });
+
+  it('rejeita hash atual com salt malformado', async () => {
+    const stored = await hashPassword('senha-secreta');
+
+    await expect(
+      verifyPassword('senha-secreta', { ...stored, salt: 'xyz' }),
     ).resolves.toBe(false);
   });
 });

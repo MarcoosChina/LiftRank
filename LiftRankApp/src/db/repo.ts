@@ -1,6 +1,11 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { constantTimeEquals, hashPassword, verifyPassword } from './password';
+import {
+  constantTimeEquals,
+  hashPassword,
+  PASSWORD_ALGO,
+  verifyPassword,
+} from './password';
 
 export type ExerciseKind = 'strength' | 'cardio';
 
@@ -596,20 +601,27 @@ export async function loginUser(
     }
 
     const valid = await verifyUserPassword(password, user);
-    if (valid && !user.password_hash && user.password) {
-      const upgraded = await hashPassword(password);
-      await db.runAsync(
-        `UPDATE users SET password_hash = ?, password_salt = ?, password_algo = ?, password = ''
-         WHERE id = ?`,
-        upgraded.hash,
-        upgraded.salt,
-        upgraded.algo,
-        user.id,
-      );
-    }
-
     if (!valid) {
       return { success: false, error: 'Senha incorreta.' };
+    }
+
+    // Migra contas legadas (texto puro ou hash v1) para o KDF atual sem pedir
+    // nada extra ao usuário. Se a gravação falhar, o login continua válido e
+    // a próxima tentativa tenta migrar de novo.
+    if (!user.password_hash || user.password_algo !== PASSWORD_ALGO) {
+      try {
+        const upgraded = await hashPassword(password);
+        await db.runAsync(
+          `UPDATE users SET password_hash = ?, password_salt = ?, password_algo = ?, password = ''
+           WHERE id = ?`,
+          upgraded.hash,
+          upgraded.salt,
+          upgraded.algo,
+          user.id,
+        );
+      } catch {
+        // Mantém o login mesmo quando a migração não pôde ser gravada.
+      }
     }
     return {
       success: true,
