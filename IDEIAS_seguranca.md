@@ -40,7 +40,7 @@ projeto.
 | Backend | **Nenhum** | Sem API, sem nuvem |
 | Build | **EAS Build** (perfis development/preview/production) | Produção = AAB |
 | Distribuição | Google Play | Ainda não publicada |
-| Política de Privacidade | **GitHub Pages** (`main` / `docs`) | Publicada e confirmada em 11/12/2026 |
+| Política de Privacidade | **GitHub Pages** (`main` / `docs`) | Publicada e revisada em 16/12/2026 (S-04) |
 
 ```text
 App (Expo + React Native + Expo Router)
@@ -109,9 +109,10 @@ conta entre aparelhos; hoje os dados são locais por decisão de produto.
     segredos de pagamento ou chaves privadas de IA.
 4. **Exclusão de conta:** implementada no drawer (S-02), com dupla
     confirmação, cascata no SQLite e limpeza da sessão. A troca de senha
-    agora exige a senha atual (S-03); o reset sem credencial foi removido.
-    Falta concluir a revisão da política (S-04) e definir o
-    enquadramento/link web exigido pela Play (S-06).
+    exige a senha atual (S-03) e o reset sem credencial foi removido. A
+    política revisada (S-04) descreve exclusão, backup Android, exportação,
+    retenção e prazos de contato. Falta definir o enquadramento/link web
+    exigido pela Play (S-06).
 5. O `eas.json` já tem perfis `development`, `preview` e `production`,
     mas ainda não há separação de segredos/ambientes.
 
@@ -189,16 +190,21 @@ depende de funcionalidades e tecnologias adotadas.
 #### Situação atual do LiftRank — 2.2
 
 - **#11 Política de Privacidade:** ✅ publicada em
-  `https://marcooschina.github.io/LiftRank/privacidade.html`.
+  `https://marcooschina.github.io/LiftRank/privacidade.html` e revisada
+  em 16/12/2026 (S-04): cobre backup Android desativado, exportação
+  manual, exclusão, retenção, direitos LGPD e prazos de contato.
 - **#12–#16 Bases legais, minimização, finalidades, consentimento e
   cookies:** ainda não formalizados; o app coleta apenas nome, e-mail,
   senha (hash) e dados de treino.
-- **#17 Direitos dos titulares:** há o e-mail
-  `contato.liftrank@gmail.com` como canal; falta um processo formal.
+- **#17 Direitos dos titulares:** ✅ canal
+  `contato.liftrank@gmail.com`, prazo de resposta de até 5 dias úteis e
+  orientação na política sobre como exercer os direitos no app; falta
+  registrar o processo interno formal.
 - **#18 Exclusão de dados:** ✅ exclusão de conta no drawer remove o
   usuário e apaga plano, sessões, séries e cardio em cascata; também há
   exclusão de sessões de treino e logout.
-- **#19 Retenção:** ❌ não definida.
+- **#19 Retenção:** ⚠️ parcialmente definida na política (S-04) por
+  categoria; falta formalizar o descarte como processo interno (S-18).
 - **#20 Contratos com operadores:** hoje não há operador de dados
   pessoais; o único serviço externo é o GitHub Pages (página estática).
 
@@ -565,9 +571,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [ ] Definir tratamento de dados em backups e fornecedores.
 - [ ] Formalizar contratos e avaliações de operadores.
 
-> **Hoje:** a Política de Privacidade já está publicada, há exportação
-> manual e exclusão de conta no app; faltam Termos de Uso, atualizar a
-> política e formalizar o mapa de dados.
+> **Hoje:** a Política de Privacidade está publicada e revisada (S-04),
+> há exportação manual, exclusão de conta no app e canal com prazo; faltam
+> Termos de Uso e formalizar o mapa de dados e a retenção interna.
 
 ### Fase 5 --- Operação segura
 
@@ -650,14 +656,17 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [ ] Mapa de dados documentado. → As seções 0 e 3.2 descrevem o modelo;
   falta formalizar como inventário LGPD.
 - [ ] Bases legais definidas por finalidade.
-- [x] Política de Privacidade publicada. →
-  <https://marcooschina.github.io/LiftRank/privacidade.html>
+- [x] Política de Privacidade publicada e revisada. →
+  <https://marcooschina.github.io/LiftRank/privacidade.html> (S-04,
+  `6b313ae`).
 - [ ] Termos de Uso publicados.
 - [x] Exportação e exclusão implementadas. → Exportação manual de
   backup/CSV e exclusão de conta no drawer (cascata + sessão limpa).
-- [ ] Retenção definida.
+- [~] Retenção definida. → A política (S-04) descreve retenção por
+  categoria; falta formalizar o descarte como processo interno (S-18).
 - [~] Canal de atendimento aos titulares. → E-mail
-  `contato.liftrank@gmail.com`; falta processo formal.
+  `contato.liftrank@gmail.com`, com prazo de 5 dias úteis e prazos legais
+  LGPD descritos na política (S-04); falta processo formal.
 
 ### Operação
 
@@ -769,9 +778,11 @@ se houver requisito real de conta entre aparelhos ou sincronização.
 
 **Concluído:** backup do sistema Android desativado (`android.allowBackup: false`);
 exclusão de conta local no drawer (S-02, cascata + sessão limpa);
-alteração de senha autenticada e reset sem credencial removido (S-03).
+alteração de senha autenticada e reset sem credencial removido (S-03);
+política de privacidade revisada com backup, exportação, exclusão, retenção,
+LGPD e prazos de contato (S-04).
 
-1. Termos de Uso e revisão completa da política de privacidade (backup, exportação e contato).
+1. Termos de Uso (S-08) e preparação da Play (S-05/S-06).
 2. Endurecer autenticação local (KDF lento, bloqueio de tentativas).
 3. Migrar a sessão para `expo-secure-store`, se aplicável.
 4. Só então avaliar backend/RLS/pagamentos/IA.

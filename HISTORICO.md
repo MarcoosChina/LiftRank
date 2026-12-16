@@ -10,6 +10,7 @@
 - [Etapa 03 — Correção das rotas tipadas](#etapa-03--correção-das-rotas-tipadas)
 - [Etapa 04 — Exclusão de conta no app (S-02)](#etapa-04--exclusão-de-conta-no-app-s-02)
 - [Etapa 05 — Alteração de senha e recuperação honesta (S-03)](#etapa-05--alteração-de-senha-e-recuperação-honesta-s-03)
+- [Etapa 06 — Política de Privacidade revisada (S-04)](#etapa-06--política-de-privacidade-revisada-s-04)
 
 ---
 
@@ -319,13 +320,81 @@ era inseguro e desonesto.
 
 ---
 
+## Etapa 06 — Política de Privacidade revisada (S-04)
+
+**Período:** dezembro de 2026
+**Branch:** `chore/revisar-politica-privacidade`
+**Commits:** `6b313ae`
+
+### 1. O problema
+
+Depois de S-01, S-02 e S-03, a política publicada ainda não refletia tudo o que
+o app fazia: não explicava que o backup automático do Android estava desativado,
+não detalhava o que a exclusão de conta apaga, não avisava que os arquivos de
+exportação contêm dados pessoais, não definia retenção nem prazo de resposta.
+Também precisava ficar coerente com o formulário de Segurança dos dados da Play.
+
+### 2. A decisão
+
+- **Descrever o comportamento real, sem promessas que o app não cumpre:** sem
+  recuperação de senha por e-mail, sem nuvem, sem exclusão remota e sem backup
+  automático próprio.
+- **Explicar o backup do Android:** `allowBackup: false` evita o envio dos dados
+  para o backup em nuvem do sistema; o banco SQLite fica na área privada do app
+  e não é criptografado separadamente, então a segurança do aparelho importa.
+- **Detalhar a exportação manual:** JSON inclui dados da conta e treinos; CSV
+  inclui o histórico de séries e cardio; o arquivo sai pelo seletor de
+  compartilhamento do Android, sob escolha do usuário. Aviso destacado de que
+  contém dados pessoais.
+- **Detalhar exclusão de conta:** dupla confirmação; apaga conta, plano,
+  sessões, séries e cardio; encerra a sessão; preserva o catálogo de exercícios
+  e não afeta outras contas do mesmo aparelho.
+- **Canal e prazos:** `contato.liftrank@gmail.com` com resposta em até 5 dias
+  úteis; pedidos formais de direitos LGPD seguem os prazos legais (em regra, 15
+  dias para confirmação/acesso, prorrogáveis mediante justificativa).
+- **Retenção por categoria:** conta/treinos até exclusão, limpeza de dados ou
+  desinstalação; arquivos exportados ficam sob controle do usuário; mensagens
+  de e-mail apenas pelo tempo necessário ao atendimento e obrigações legais.
+- **Direitos da LGPD:** explicar como exercer cada direito diretamente no app e
+  quando usar o canal de contato; mencionar o GitHub Pages como hospedagem da
+  página.
+
+### 3. O que foi entregue
+
+- `docs/privacidade.html`: revisão completa em 12 seções, mantendo o visual e a
+  data de atualização em 16/12/2026.
+- `backlog_seguranca.md`: S-04 concluído (`6b313ae`), progresso P0 4/6 e geral
+  4/27, próximo item S-05 e registro de mudanças.
+- `IDEIAS_seguranca.md`: política revisada, retenção parcialmente definida,
+  canal de atendimento com prazo e próximos passos atualizados.
+- `HISTORICO.md`: esta Etapa 06 e roteiro de apresentação atualizado.
+
+### 4. Como foi validado
+
+- Estrutura HTML validada (tags balanceadas) via script Node → `HTML_OK`.
+- `npx tsc --noEmit` → exit 0.
+- `npx expo lint` → exit 0.
+- `npx jest --ci` → 42/42.
+- Publicação: GitHub Pages atualiza a partir da `main` após o merge; conferir a
+  URL pública depois do push.
+
+### 5. Próximos passos
+
+1. S-05: preencher "Segurança dos dados" no Play Console usando as respostas da
+   política revisada.
+2. S-06: decidir o enquadramento da exclusão de conta e, se necessário, publicar
+   o link web de exclusão.
+3. Teste manual no aparelho das telas de S-02 e S-03 (pendência registrada).
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
 4. **Validação:** tipos, lint, 42 testes e export.
-5. **Próximo passo:** revisar a política (S-04), preparar Play Console e publicar.
+5. **Próximo passo:** preparar o Play Console (S-05), decidir S-06 e publicar.
 
 ## Glossário rápido
 

@@ -15,11 +15,11 @@ status e critério de conclusão.
 
 ## Próximo a fazer
 
-> **S-04 — Atualizar a Política de Privacidade** · `P0` · esforço `S`
-> Motivo: a política precisa refletir o backup do Android desativado, a
-> exclusão de conta no app, a troca de senha autenticada, a exportação
-> manual de backup/CSV e o canal de contato. A página já recebeu as
-> menções de exclusão e senha no S-03; falta a revisão completa.
+> **S-05 — Preencher "Segurança dos dados" no Play Console** · `P0` · esforço `S`
+> Motivo: é obrigatório para publicar. A política revisada no S-04 já
+> descreve que os dados ficam no aparelho, não há backup em nuvem próprio,
+> nem compartilhamento. Falta preencher o formulário da Play com essas
+> respostas e publicar a URL da política.
 
 ## Como ler
 
@@ -35,11 +35,11 @@ status e critério de conclusão.
 
 | Urgência | Feitos | Total |
 |---|---|---|
-| P0 | 3 | 6 |
+| P0 | 4 | 6 |
 | P1 | 0 | 8 |
 | P2 | 0 | 8 |
 | P3 | 0 | 5 |
-| **Geral** | **3** | **27** |
+| **Geral** | **4** | **27** |
 
 ## Índice
 
@@ -48,7 +48,7 @@ status e critério de conclusão.
 | **S-01** | Desativar o backup automático do Android | P0 | S | ✅ feito (`8fc85f6`) |
 | **S-02** | Exclusão de conta dentro do app | P0 | M | ✅ feito (`3ee0cac`) |
 | **S-03** | Corrigir a recuperação de senha | P0 | M | ✅ feito (`1fa02d4`) |
-| **S-04** | Atualizar a Política de Privacidade | P0 | S | ⏳ |
+| **S-04** | Atualizar a Política de Privacidade | P0 | S | ✅ feito (`6b313ae`) |
 | **S-05** | Preencher "Segurança dos dados" no Play Console | P0 | S | ⏳ |
 | **S-06** | Definir o enquadramento da exclusão de conta | P0 | S/M | ⏳ |
 | **S-07** | Migrar o hash de senha para um KDF lento | P1 | M | ⏳ |
@@ -155,17 +155,39 @@ status e critério de conclusão.
     tipos, lint e testes unitários; falta conferir o visual no aparelho
     em build de teste.
 
-- [ ] **S-04 · Atualizar a Política de Privacidade** · `P0` · `S`
-  - **Por quê:** a política precisa refletir o comportamento real do app
-    depois de S-01, S-02 e S-14.
-  - **O que fazer:** revisar `docs/privacidade.html` e cobrir:
-    - backup do Android (conforme decisão do S-01);
-    - exclusão de conta e o que é apagado;
-    - exportação manual de backup/CSV e o fato de o arquivo conter dados
-      pessoais;
-    - canal de contato e prazo de resposta.
+- [x] **S-04 · Atualizar a Política de Privacidade** · `P0` · `S` · ✅
+  - **Por quê:** depois de S-01, S-02 e S-03 a página ainda não explicava
+    o backup do Android desativado, os detalhes da exclusão de conta, os
+    riscos da exportação manual, a retenção e o prazo de resposta.
+  - **O que foi feito:** `docs/privacidade.html` revisada em 12 seções,
+    mantendo o visual e a data de atualização em 16/12/2026:
+    - backup automático do Android desativado (`allowBackup: false`) e
+      banco SQLite local sem criptografia separada, com a
+      responsabilidade de segurança do aparelho;
+    - exportação manual JSON/CSV: conteúdo real (inclui nome, e-mail,
+      plano, sessões, séries e cardio), uso do seletor de compartilhamento
+      do Android e aviso de que o arquivo contém dados pessoais;
+    - exclusão de conta com dupla confirmação, o que apaga (conta, plano,
+      sessões, séries, cardio e sessão ativa), o que permanece (catálogo
+      de exercícios) e que outras contas não são afetadas;
+    - senha com hash+salt, troca autenticada com senha atual e ausência
+      de recuperação por e-mail;
+    - canal de contato (`contato.liftrank@gmail.com`) e prazo de resposta
+      de até 5 dias úteis; pedidos formais de direitos LGPD seguem os
+      prazos legais (em regra, 15 dias para confirmação/acesso);
+    - retenção por categoria (conta/treinos, arquivos exportados e
+      mensagens de e-mail), direitos da LGPD e como exercê-los no app,
+      crianças e alterações da política; menção ao GitHub Pages como
+      hospedagem da página.
+  - **Decisão registrada:** a política descreve o comportamento real do
+    app sem prometer recuperação de senha, backup em nuvem ou exclusão
+    remota que não existem. O prazo de resposta e a retenção por categoria
+    passam a orientar também o atendimento no Play Console (S-05).
+  - **Feito em:** `6b313ae` (branch `chore/revisar-politica-privacidade`).
   - **Pronto quando:** página publicada no GitHub Pages coerente com o
-    app e com o formulário da Play.
+    app e com o formulário da Play. → HTML validado; a publicação ocorre
+    pelo GitHub Pages com o merge na `main`, e a URL deve ser conferida
+    após o push.
 
 - [ ] **S-05 · Preencher "Segurança dos dados" no Play Console** · `P0` · `S`
   - **Por quê:** é obrigatório para publicar e respostas erradas causam
@@ -383,9 +405,9 @@ enquanto a arquitetura não mudar:
 
 ## Ordem de execução sugerida
 
-1. **Fechar o risco de dados na nuvem:** S-01 ✅ → S-04.
-2. **Fechar os fluxos de conta:** S-02 → S-03 → S-06.
-3. **Preparar a loja:** S-05.
+1. **Fechar o risco de dados na nuvem:** S-01 ✅ → S-04 ✅.
+2. **Fechar os fluxos de conta:** S-02 ✅ → S-03 ✅ → S-06.
+3. **Preparar a loja:** S-05 (próximo).
 4. **Endurecer:** S-07 → S-09 → S-10 → S-11 → S-12 → S-13 → S-14.
 5. **Publicar:** S-08 (Termos) pode entrar junto com o primeiro release.
 6. **Depois do lançamento:** P2 e P3 conforme prioridade de produto.
@@ -416,3 +438,4 @@ Uma tarefa só fecha quando:
 | 16/12/2026 | Índice completo com status, progresso e "próximo a fazer"; S-01 marcado como feito (`8fc85f6`). |
 | 16/12/2026 | S-02 concluído (`3ee0cac`): exclusão de conta no drawer, cascata com FK ligada e sessão limpa; próximo é S-03. |
 | 16/12/2026 | S-03 concluído (`1fa02d4`): reset sem prova removido, "Alterar senha" exige senha atual, "Esqueci" honesto e política atualizada; próximo é S-04. |
+| 16/12/2026 | S-04 concluído (`6b313ae`): política revisada com backup Android, exportação, exclusão, retenção, LGPD e prazos de contato; próximo é S-05. |
