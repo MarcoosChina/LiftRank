@@ -63,7 +63,7 @@ Sem backend, sem banco na nuvem e sem serviço de autenticação externo.
 | Sessão persistida localmente | ⚠️ sem expiração/renovação |
 | Backup do sistema (Android) desativado | ✅ |
 | Verificação de e-mail | ❌ |
-| Exclusão de conta | ❌ (só logout) |
+| Exclusão de conta | ✅ (drawer, dupla confirmação, cascata) |
 | Rate limiting / bloqueio de tentativas | ❌ |
 | Criptografia do SQLite em repouso | ❌ |
 | Backups automáticos (servidor) | ❌ (há exportação manual) |
@@ -107,9 +107,10 @@ conta entre aparelhos; hoje os dados são locais por decisão de produto.
     no projeto.**
 3. Nunca colocar no aplicativo chaves administrativas, `service_role`,
     segredos de pagamento ou chaves privadas de IA.
-4. **Pendente no projeto:** hoje existe apenas "Sair da conta". A
-    exclusão de conta ainda precisa ser implementada, junto dos
-    mecanismos externos exigidos pelas lojas.
+4. **Exclusão de conta:** implementada no drawer (S-02), com dupla
+    confirmação, cascata no SQLite e limpeza da sessão. Falta refletir na
+    política (S-04) e definir o enquadramento/link web exigido pela Play
+    (S-06).
 5. O `eas.json` já tem perfis `development`, `preview` e `production`,
     mas ainda não há separação de segredos/ambientes.
 
@@ -193,8 +194,9 @@ depende de funcionalidades e tecnologias adotadas.
   senha (hash) e dados de treino.
 - **#17 Direitos dos titulares:** há o e-mail
   `contato.liftrank@gmail.com` como canal; falta um processo formal.
-- **#18 Exclusão de dados:** ❌ não há exclusão de conta no app; há
-  exclusão de sessões de treino e o logout.
+- **#18 Exclusão de dados:** ✅ exclusão de conta no drawer remove o
+  usuário e apaga plano, sessões, séries e cardio em cascata; também há
+  exclusão de sessões de treino e logout.
 - **#19 Retenção:** ❌ não definida.
 - **#20 Contratos com operadores:** hoje não há operador de dados
   pessoais; o único serviço externo é o GitHub Pages (página estática).
@@ -528,8 +530,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [ ] Implementar MFA para administradores.
 - [ ] Testar isolamento entre duas contas.
 
-> **Hoje:** cadastro, login, reset local e logout já existem; faltam
-> verificação de e-mail, expiração de sessão e exclusão de conta.
+> **Hoje:** cadastro, login, reset local, logout e exclusão de conta já
+> existem; faltam verificação de e-mail, expiração de sessão e um reset
+> de senha com prova de posse (S-03).
 
 ### Fase 3 --- APIs e integridade
 
@@ -560,8 +563,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [ ] Definir tratamento de dados em backups e fornecedores.
 - [ ] Formalizar contratos e avaliações de operadores.
 
-> **Hoje:** a Política de Privacidade já está publicada; faltam Termos de
-> Uso, exportação/exclusão de conta e mapa de dados formal.
+> **Hoje:** a Política de Privacidade já está publicada, há exportação
+> manual e exclusão de conta no app; faltam Termos de Uso, atualizar a
+> política e formalizar o mapa de dados.
 
 ### Fase 5 --- Operação segura
 
@@ -647,8 +651,8 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [x] Política de Privacidade publicada. →
   <https://marcooschina.github.io/LiftRank/privacidade.html>
 - [ ] Termos de Uso publicados.
-- [ ] Exportação e exclusão implementadas. → Há exportação manual de
-  backup/CSV; exclusão de conta não existe.
+- [x] Exportação e exclusão implementadas. → Exportação manual de
+  backup/CSV e exclusão de conta no drawer (cascata + sessão limpa).
 - [ ] Retenção definida.
 - [~] Canal de atendimento aos titulares. → E-mail
   `contato.liftrank@gmail.com`; falta processo formal.
@@ -747,7 +751,7 @@ Backend: nenhum. Nuvem: nenhuma. Autenticação externa: nenhuma.
 | Gravidade | Risco |
 | --- | --- |
 | Alta | Reset de senha local não prova posse do e-mail (qualquer um com acesso ao aparelho troca a senha). |
-| Alta | Sem exclusão de conta no app; a Play Store exige esse fluxo. |
+| Alta | Sem exclusão de conta no app; a Play Store exige esse fluxo. → **Resolvido no S-02** (`deleteUser` + drawer). |
 | Média | Banco SQLite não criptografado em repouso; acesso físico ao aparelho expõe os dados. |
 | Média | Sem verificação de e-mail, expiração de sessão ou bloqueio por tentativas. |
 | Baixa | Sem backup automático de servidor (existe exportação manual); o backup do sistema Android está desativado. |
@@ -761,9 +765,10 @@ se houver requisito real de conta entre aparelhos ou sincronização.
 
 **5. Plano incremental**
 
-**Concluído:** backup do sistema Android desativado (`android.allowBackup: false`).
+**Concluído:** backup do sistema Android desativado (`android.allowBackup: false`);
+exclusão de conta local no drawer (S-02, cascata + sessão limpa).
 
-1. Exclusão de conta + Termos de Uso (exigências de loja).
+1. Termos de Uso e política de privacidade atualizada (exclusão de conta já está no app).
 2. Endurecer autenticação local (KDF lento, bloqueio de tentativas).
 3. Migrar a sessão para `expo-secure-store`, se aplicável.
 4. Só então avaliar backend/RLS/pagamentos/IA.

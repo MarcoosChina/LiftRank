@@ -7,6 +7,8 @@
 
 - [Etapa 01 — Drawer lateral, tela Sobre e política publicada](#etapa-01--drawer-lateral-tela-sobre-e-política-publicada)
 - [Etapa 02 — Backlog de segurança e backup do Android desativado](#etapa-02--backlog-de-segurança-e-backup-do-android-desativado)
+- [Etapa 03 — Correção das rotas tipadas](#etapa-03--correção-das-rotas-tipadas)
+- [Etapa 04 — Exclusão de conta no app (S-02)](#etapa-04--exclusão-de-conta-no-app-s-02)
 
 ---
 
@@ -162,13 +164,108 @@ ordem e por quê.
 
 ---
 
+## Etapa 03 — Correção das rotas tipadas
+
+**Período:** dezembro de 2026
+**Branch:** `bugfix/rotas-tipadas`
+**Commits:** `27adf8a` e merge `ea24602`
+
+### 1. O problema
+
+Depois do refactor do drawer, `npx tsc --noEmit` falhava em quatro pontos
+(`login.tsx`, `signup.tsx` e `sobre.tsx`): `router.replace('/(tabs)')` não é uma
+rota válida para as rotas tipadas do Expo Router 58. O grupo `(tabs)` tem âncora
+em `(main)`, então o caminho público é `/`.
+
+### 2. A decisão
+
+Trocar as quatro chamadas para `router.replace('/')`, sem mexer no código de
+navegação nem no layout do drawer.
+
+### 3. O que foi entregue
+
+- `login.tsx` (duas ocorrências), `signup.tsx` e `sobre.tsx` com `router.replace('/')`.
+- Validação padrão destravada para as próximas etapas.
+
+### 4. Como foi validado
+
+- `npx tsc --noEmit` → exit 0.
+- `npx expo lint` → exit 0.
+- `npx jest --ci` → 29/29.
+
+### 5. Próximos passos
+
+1. S-02: exclusão de conta no app.
+2. S-03: recuperação de senha com prova de posse.
+
+---
+
+## Etapa 04 — Exclusão de conta no app (S-02)
+
+**Período:** dezembro de 2026
+**Branch:** `feature/exclusao-conta`
+**Commits:** `3ee0cac`
+
+### 1. O problema
+
+O único encerramento de conta era "Sair da conta": os dados continuavam no
+aparelho e não havia como o usuário eliminar a própria conta e seus treinos. Isso
+contraria o direito de eliminação da LGPD e o requisito de exclusão de conta do
+Google Play. Além disso, a cascata `ON DELETE CASCADE` podia não rodar em
+instalações já na v5: `PRAGMA foreign_keys = ON` só era executado na primeira
+migração e o `PRAGMA` vale por conexão.
+
+### 2. A decisão
+
+- Excluir a conta pelo próprio drawer, com **dupla confirmação** e aviso de perda
+  definitiva.
+- Usar `DELETE FROM users WHERE id = ?` apoiado nas cascatas do schema (que
+  removem `plan`, `sessions`, `sets` e `cardio`).
+- Ligar `PRAGMA foreign_keys = ON` em toda abertura do banco, antes da checagem
+  de versão.
+- Limpar a sessão em memória e remover a chave `liftrank:auth-session` do
+  `expo-sqlite/kv-store`.
+- **Não bloquear `id = 1`:** o modo convidado não tem linha em `users` (`userId`
+  é `null`), e a primeira conta cadastrada recebe `id = 1`; bloqueá-la impediria
+  a exclusão justamente de quem mais usa o app com uma única conta. A opção só
+  aparece quando há sessão logada.
+
+### 3. O que foi entregue
+
+- `src/db/repo.ts`: `deleteUser(db, userId)` com validação de id, consulta
+  parametrizada e tratamento de erros.
+- `src/db/migrate.ts`: `PRAGMA foreign_keys = ON` em toda inicialização.
+- `src/store/auth-store.ts`: helper `clearAuthSession()` que limpa o estado e
+  remove a chave persistida.
+- `src/components/app-drawer.tsx`: entrada "Excluir conta" no rodapé quando
+  logado, dois `ConfirmDialog` e retorno ao login após a exclusão.
+- `src/db/delete-user.test.ts`: 7 testes cobrindo id inválido, SQL parametrizado,
+  conta inexistente e erro do banco.
+- `backlog_seguranca.md` e `IDEIAS_seguranca.md` atualizados (S-02 concluído).
+
+### 4. Como foi validado
+
+- `npx tsc --noEmit` → exit 0.
+- `npx expo lint` → exit 0.
+- `npx jest --ci` → 36/36 (7 novos).
+- Pendente: conferir o fluxo visual no aparelho em build de teste (EAS).
+
+### 5. Próximos passos
+
+1. S-03: trocar a senha apenas com a senha atual e tornar o "Esqueci minha senha"
+   um fluxo honesto (sem recuperação por e-mail).
+2. S-04/S-05: atualizar a Política de Privacidade e preencher a Segurança dos
+   dados no Play Console.
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
-4. **Validação:** tipos, lint, 29 testes, export e teste no aparelho.
-5. **Próximo passo:** Play Console, build AAB e publicação.
+4. **Validação:** tipos, lint, 36 testes e export.
+5. **Próximo passo:** concluir S-03, atualizar a política e publicar na Play.
 
 ## Glossário rápido
 
@@ -180,6 +277,8 @@ ordem e por quê.
 | **EAS** | Serviço da Expo que gera o build do app na nuvem. |
 | **AAB** | Formato de pacote exigido pelo Google Play. |
 | **allowBackup** | Flag do Android que permite ao sistema copiar os dados do app para o Google Drive. |
+| **Cascata (ON DELETE CASCADE)** | Regra do banco que apaga os filhos (treinos, séries) quando o pai (usuário) é apagado. |
+| **PRAGMA foreign_keys** | Chave do SQLite que liga a checagem de chaves estrangeiras; vale por conexão. |
 
 ---
 

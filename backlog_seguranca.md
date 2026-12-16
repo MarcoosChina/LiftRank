@@ -15,10 +15,11 @@ status e critério de conclusão.
 
 ## Próximo a fazer
 
-> **S-02 — Exclusão de conta no app** · `P0` · esforço `M`
-> Motivo: hoje só existe "Sair". A LGPD garante o direito de eliminação e
-> a Play pergunta sobre exclusão no formulário de Segurança dos dados.
-> O banco já tem `ON DELETE CASCADE`, então o custo é baixo.
+> **S-03 — Corrigir a recuperação de senha** · `P0` · esforço `M`
+> Motivo: `forgot-password.tsx` troca a senha apenas informando o e-mail,
+> sem provar posse. Em aparelho compartilhado, qualquer pessoa assume a
+> conta. Criar "Alterar senha" autenticado e tornar o "Esqueci minha
+> senha" honesto (sem recuperação por e-mail).
 
 ## Como ler
 
@@ -34,18 +35,18 @@ status e critério de conclusão.
 
 | Urgência | Feitos | Total |
 |---|---|---|
-| P0 | 1 | 6 |
+| P0 | 2 | 6 |
 | P1 | 0 | 8 |
 | P2 | 0 | 8 |
 | P3 | 0 | 5 |
-| **Geral** | **1** | **27** |
+| **Geral** | **2** | **27** |
 
 ## Índice
 
 | ID | Tarefa | Urgência | Esforço | Status |
 |---|---|---|---|---|
 | **S-01** | Desativar o backup automático do Android | P0 | S | ✅ feito (`8fc85f6`) |
-| **S-02** | Exclusão de conta dentro do app | P0 | M | ⏳ |
+| **S-02** | Exclusão de conta dentro do app | P0 | M | ✅ feito (`3ee0cac`) |
 | **S-03** | Corrigir a recuperação de senha | P0 | M | ⏳ |
 | **S-04** | Atualizar a Política de Privacidade | P0 | S | ⏳ |
 | **S-05** | Preencher "Segurança dos dados" no Play Console | P0 | S | ⏳ |
@@ -92,22 +93,36 @@ status e critério de conclusão.
     em build gerado após o merge; o app já instalado mantém o
     comportamento antigo até atualizar.
 
-- [ ] **S-02 · Exclusão de conta dentro do app** · `P0` · `M`
-  - **Por quê:** hoje só existe "Sair". A LGPD garante o direito de
+- [x] **S-02 · Exclusão de conta dentro do app** · `P0` · `M` · ✅
+  - **Por quê:** antes só existia "Sair". A LGPD garante o direito de
     eliminação e o formulário de Segurança dos dados da Play pergunta
     sobre exclusão. O banco já tem `ON DELETE CASCADE`, então a tarefa é
     barata.
-  - **O que fazer:**
-    - Criar `deleteUser(db, userId)` em `src/db/repo.ts`
-      (`DELETE FROM users WHERE id = ?`; as cascatas removem `plan`,
-      `sessions`, `sets` e `cardio`).
-    - Limpar a sessão (`useAuthStore.clearSession`) e a chave
-      `liftrank:auth-session` no `expo-sqlite/kv-store`.
-    - Adicionar entrada no drawer (área da conta) com confirmação dupla e
-      aviso de perda definitiva.
-    - Bloquear a exclusão do usuário padrão/convidado (`user_id = 1`).
+  - **O que foi feito:**
+    - `deleteUser(db, userId)` em `src/db/repo.ts`: valida o id e executa
+      `DELETE FROM users WHERE id = ?` (consulta parametrizada). As
+      cascatas removem `plan`, `sessions`, `sets` e `cardio`.
+    - `src/db/migrate.ts`: `PRAGMA foreign_keys = ON` passou a rodar em
+      toda abertura do banco, antes da checagem de versão. O pragma vale
+      por conexão; instalações já na v5 abriam com as FKs desligadas e a
+      cascata não funcionaria.
+    - `clearAuthSession()` em `src/store/auth-store.ts`: limpa o estado e
+      remove a chave `liftrank:auth-session` do `expo-sqlite/kv-store`.
+    - Drawer: "Excluir conta" aparece só para conta logada (o modo local
+      é `userId = null`, não é uma conta no banco), com dois
+      `ConfirmDialog` e aviso de perda definitiva. Erros do banco viram
+      alerta e a sessão não é limpa.
+    - `delete-user.test.ts`: 7 casos cobrindo id inválido, SQL
+      parametrizado, conta inexistente e erro do banco.
+  - **Decisão registrada:** não se bloqueia `id = 1`. O "convidado" não
+    existe na tabela `users`; a primeira conta cadastrada recebe `id = 1`
+    e precisa poder ser excluída. O modo local fica protegido por não
+    exibir a opção quando não há sessão.
+  - **Feito em:** `3ee0cac` (branch `feature/exclusao-conta`).
   - **Pronto quando:** a conta e todos os treinos somem, o app volta ao
-    login, nada sobra no `kv-store` e outro usuário não é afetado.
+    login, nada sobra no `kv-store` e outro usuário não é afetado. →
+    Coberto por tipos, lint e testes unitários; falta conferir o fluxo
+    visual em build de teste no aparelho.
 
 - [ ] **S-03 · Corrigir a recuperação de senha** · `P0` · `M`
   - **Por quê:** `forgot-password.tsx` troca a senha apenas informando o
@@ -382,3 +397,4 @@ Uma tarefa só fecha quando:
 |---|---|
 | 16/12/2026 | Criação do backlog com 27 itens (P0–P3). |
 | 16/12/2026 | Índice completo com status, progresso e "próximo a fazer"; S-01 marcado como feito (`8fc85f6`). |
+| 16/12/2026 | S-02 concluído (`3ee0cac`): exclusão de conta no drawer, cascata com FK ligada e sessão limpa; próximo é S-03. |

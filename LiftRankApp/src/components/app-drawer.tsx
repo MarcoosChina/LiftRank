@@ -1,8 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useDrawerStatus, type DrawerContentComponentProps } from 'expo-router/drawer';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -10,9 +10,9 @@ import { MascoteAvatar } from '@/components/mascote-avatar';
 import { computeLevel } from '@/components/player-hud';
 import { ThemedText } from '@/components/themed-text';
 import { ARCADE_COLORS, Fonts, Spacing } from '@/constants/theme';
-import { getStats } from '@/db/repo';
+import { deleteUser, getStats } from '@/db/repo';
 import { formatNumber } from '@/hooks/use-query';
-import { useAuthStore } from '@/store/auth-store';
+import { clearAuthSession, useAuthStore } from '@/store/auth-store';
 import { APP_VERSION, openFeedback, openPrivacyPolicy } from '@/utils/app-links';
 
 function DrawerRow({
@@ -67,6 +67,8 @@ export function AppDrawer({ navigation }: DrawerContentComponentProps) {
 
   const [totals, setTotals] = useState({ volume: 0, sessions: 0 });
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [deleteStep, setDeleteStep] = useState<0 | 1 | 2>(0);
+  const deletingRef = useRef(false);
 
   // Recarrega o nível sempre que o menu abre: o treino pode ter mudado desde a última vez.
   useEffect(() => {
@@ -102,9 +104,32 @@ export function AppDrawer({ navigation }: DrawerContentComponentProps) {
 
   function handleLogout() {
     setConfirmLogout(false);
-    useAuthStore.getState().clearSession();
+    clearAuthSession();
     navigation.closeDrawer();
     router.replace('/(auth)/login');
+  }
+
+  async function handleDeleteAccount() {
+    if (userId === null || deletingRef.current) return;
+    deletingRef.current = true;
+    try {
+      const result = await deleteUser(db, userId);
+      if (!result.success) {
+        if (__DEV__) console.warn('[drawer] falha ao excluir conta', result.error);
+        setDeleteStep(0);
+        Alert.alert(
+          'Não foi possível excluir a conta',
+          result.error ?? 'Tente novamente.',
+        );
+        return;
+      }
+      clearAuthSession();
+      setDeleteStep(0);
+      navigation.closeDrawer();
+      router.replace('/(auth)/login');
+    } finally {
+      deletingRef.current = false;
+    }
   }
 
   function handlePrivacy() {
@@ -169,7 +194,14 @@ export function AppDrawer({ navigation }: DrawerContentComponentProps) {
       <View style={styles.footer}>
         <View style={styles.divider} />
         {isLoggedIn ? (
-          <DrawerRow label="Sair da conta" tone="danger" onPress={handleAccount} />
+          <>
+            <DrawerRow label="Sair da conta" tone="danger" onPress={handleAccount} />
+            <DrawerRow
+              label="Excluir conta"
+              tone="danger"
+              onPress={() => setDeleteStep(1)}
+            />
+          </>
         ) : (
           <DrawerRow label="Entrar ou criar conta" onPress={handleAccount} />
         )}
@@ -185,6 +217,24 @@ export function AppDrawer({ navigation }: DrawerContentComponentProps) {
         confirmLabel="SAIR"
         onCancel={() => setConfirmLogout(false)}
         onConfirm={handleLogout}
+      />
+
+      <ConfirmDialog
+        visible={deleteStep === 1}
+        title="Excluir conta?"
+        message="Sua conta e todos os dados deste aparelho — plano, treinos, histórico e cardio — serão apagados. Esta ação não pode ser desfeita."
+        confirmLabel="CONTINUAR"
+        onCancel={() => setDeleteStep(0)}
+        onConfirm={() => setDeleteStep(2)}
+      />
+
+      <ConfirmDialog
+        visible={deleteStep === 2}
+        title="Confirmar exclusão"
+        message="Tem certeza? Esta é a última confirmação: a conta e todos os seus dados serão removidos definitivamente."
+        confirmLabel="EXCLUIR TUDO"
+        onCancel={() => setDeleteStep(0)}
+        onConfirm={handleDeleteAccount}
       />
     </SafeAreaView>
   );
