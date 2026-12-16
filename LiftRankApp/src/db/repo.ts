@@ -615,6 +615,24 @@ export async function loginUser(
   }
 }
 
+export async function deleteUser(
+  db: SQLiteDatabase,
+  userId: number,
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return { success: false, error: 'Conta inválida.' };
+    }
+    const result = await db.runAsync('DELETE FROM users WHERE id = ?', userId);
+    if (result.changes === 0) {
+      return { success: false, error: 'Conta não encontrada.' };
+    }
+    return { success: true };
+  } catch (e: any) {
+    return { success: false, error: e?.message ?? 'Erro ao excluir a conta.' };
+  }
+}
+
 export async function resetPassword(
   db: SQLiteDatabase,
   email: string,

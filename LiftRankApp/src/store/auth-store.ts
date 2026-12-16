@@ -43,3 +43,9 @@ export const useAuthStore = create<AuthState>()(
     },
   ),
 );
+
+/** Limpa a sessão em memória e remove a chave persistida no kv-store. */
+export function clearAuthSession() {
+  useAuthStore.getState().clearSession();
+  AsyncStorage.removeItemSync(AUTH_STORAGE_KEY);
+}

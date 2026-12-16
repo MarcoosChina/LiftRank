@@ -35,6 +35,10 @@ const SEED_EXERCISES: [string, 'strength' | 'cardio'][] = [
 const DATABASE_VERSION = 5;
 
 export async function migrateDbIfNeeded(db: SQLiteDatabase) {
+  // `PRAGMA foreign_keys` vale por conexão: sem isso, instalações já na versão
+  // atual abrem o banco com as FKs desligadas e o ON DELETE CASCADE não roda.
+  await db.execAsync('PRAGMA foreign_keys = ON');
+
   const result = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   let currentDbVersion = result?.user_version ?? 0;
 
