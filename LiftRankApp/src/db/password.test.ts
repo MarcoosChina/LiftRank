@@ -4,6 +4,8 @@ import {
   HASH_BYTES,
   hashPassword,
   LEGACY_PASSWORD_ALGO,
+  LEGACY_PBKDF2_ALGO,
+  LEGACY_PBKDF2_ITERATIONS,
   PASSWORD_ALGO,
   PBKDF2_ITERATIONS,
   SALT_BYTES,
@@ -105,6 +107,23 @@ describe('password hashing', () => {
     ).resolves.toBe(true);
     await expect(
       verifyPassword('senha-errada', { hash, salt, algo: LEGACY_PASSWORD_ALGO }),
+    ).resolves.toBe(false);
+  });
+
+  it('valida contas na versão anterior pbkdf2-sha256-v2', async () => {
+    const nodeCrypto = jest.requireActual('crypto');
+    const password = 'senha-v2';
+    const salt = '000102030405060708090a0b0c0d0e0f';
+    const saltBytes = Uint8Array.from({ length: 16 }, (_, i) => i);
+    const hash = nodeCrypto
+      .pbkdf2Sync(password, saltBytes, LEGACY_PBKDF2_ITERATIONS, HASH_BYTES, 'sha256')
+      .toString('hex');
+
+    await expect(
+      verifyPassword(password, { hash, salt, algo: LEGACY_PBKDF2_ALGO }),
+    ).resolves.toBe(true);
+    await expect(
+      verifyPassword('senha-errada', { hash, salt, algo: LEGACY_PBKDF2_ALGO }),
     ).resolves.toBe(false);
   });
 
