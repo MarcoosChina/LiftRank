@@ -10,7 +10,8 @@
 **Hospedagem/distribuição:** builds no EAS (AAB para Android); sem backend hospedado; política de privacidade no GitHub Pages\
 **Pagamentos:** assinatura planejada (não implementada)\
 **IA:** integração planejada (não implementada)\
-**Política de Privacidade:** publicada em <https://marcooschina.github.io/LiftRank/privacidade.html\>
+**Política de Privacidade:** publicada em <https://marcooschina.github.io/LiftRank/privacidade.html\>\
+**Exclusão de conta (web):** publicada em <https://marcooschina.github.io/LiftRank/excluir-conta.html\>
 **Objetivo deste documento:** consolidar os pontos discutidos sobre
 segurança, LGPD, operação e preparação para publicação do LiftRank.
 
@@ -41,13 +42,14 @@ projeto.
 | Build | **EAS Build** (perfis development/preview/production) | Produção = AAB |
 | Distribuição | Google Play | Ainda não publicada |
 | Política de Privacidade | **GitHub Pages** (`main` / `docs`) | Publicada e revisada em 16/12/2026 (S-04) |
+| Página de exclusão de conta | **GitHub Pages** (`main` / `docs`) | Publicada em 16/12/2026 (S-06) |
 
 ```text
 App (Expo + React Native + Expo Router)
         │
         ├── Dados ──────────► SQLite local (liftrank.db)
         ├── Sessão ─────────► expo-sqlite/kv-store
-        └── Política ───────► GitHub Pages (docs/privacidade.html)
+        └── Páginas ────────► GitHub Pages (docs/privacidade.html e docs/excluir-conta.html)
 
 Sem backend, sem banco na nuvem e sem serviço de autenticação externo.
 ```
@@ -57,6 +59,7 @@ Sem backend, sem banco na nuvem e sem serviço de autenticação externo.
 | Tema | Situação |
 | --- | --- |
 | Política de Privacidade publicada | ✅ |
+| Página web de exclusão de conta publicada | ✅ (S-06) |
 | Consultas SQL parametrizadas | ✅ |
 | Senha com hash + salt (nunca texto puro) | ✅ |
 | Isolamento por usuário (`user_id`) nas consultas locais | ⚠️ só no cliente |
@@ -111,8 +114,9 @@ conta entre aparelhos; hoje os dados são locais por decisão de produto.
     confirmação, cascata no SQLite e limpeza da sessão. A troca de senha
     exige a senha atual (S-03) e o reset sem credencial foi removido. A
     política revisada (S-04) descreve exclusão, backup Android, exportação,
-    retenção e prazos de contato. Falta definir o enquadramento/link web
-    exigido pela Play (S-06).
+    retenção e prazos de contato. A página web
+    `docs/excluir-conta.html` foi publicada (S-06) e linkada na política;
+    falta apenas informar a URL no Play Console junto com o S-05.
 5. O `eas.json` já tem perfis `development`, `preview` e `production`,
     mas ainda não há separação de segredos/ambientes.
 
@@ -202,7 +206,7 @@ depende de funcionalidades e tecnologias adotadas.
   registrar o processo interno formal.
 - **#18 Exclusão de dados:** ✅ exclusão de conta no drawer remove o
   usuário e apaga plano, sessões, séries e cardio em cascata; também há
-  exclusão de sessões de treino e logout.
+  exclusão de sessões de treino, logout e página web de exclusão (S-06).
 - **#19 Retenção:** ⚠️ parcialmente definida na política (S-04) por
   categoria; falta formalizar o descarte como processo interno (S-18).
 - **#20 Contratos com operadores:** hoje não há operador de dados
@@ -236,18 +240,20 @@ dados de saúde de menores sem análise jurídica específica.
 
 - Tela **Sobre** com link para a Política de Privacidade publicada.
 - **Sair da conta** (drawer), que apenas encerra a sessão local.
-- **Exportação manual** de backup do banco e de CSV na tela Stats.
+- **Alterar senha** (drawer), autenticada e exigindo a senha atual.
+- **Excluir conta** (drawer), com dupla confirmação, cascata no SQLite e
+  limpeza da sessão.
+- **Exportação manual** de backup JSON e de CSV na tela Stats.
+- **Página web de exclusão de conta** publicada (S-06), com instruções e
+  contato.
 
 **Ainda falta** (recomendado):
 
-- **Meus dados:** visualizar as informações associadas à conta.
-- **Exportar meus dados:** arquivo estruturado, conforme os direitos
-  aplicáveis.
+- **Meus dados:** tela dedicada para visualizar as informações da conta
+  (hoje os dados podem ser consultados pela exportação).
 - **Gerenciar consentimentos:** quando essa for a base legal.
-- **Excluir minha conta:** processo claro de exclusão (hoje só há
-  logout).
-- **Contato sobre privacidade:** já há o e-mail de suporte; falta
-  formalizar o fluxo.
+- **Contato sobre privacidade:** e-mail, prazo e orientação já estão na
+  política; falta formalizar o processo interno.
 
 A exclusão não deve apenas ocultar o perfil. Definir o tratamento no
 banco principal, serviços integrados, fornecedores e backups. Documentar
@@ -572,8 +578,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [ ] Formalizar contratos e avaliações de operadores.
 
 > **Hoje:** a Política de Privacidade está publicada e revisada (S-04),
-> há exportação manual, exclusão de conta no app e canal com prazo; faltam
-> Termos de Uso e formalizar o mapa de dados e a retenção interna.
+> há exportação manual, exclusão de conta no app, página web de exclusão
+> (S-06) e canal com prazo; faltam Termos de Uso e formalizar o mapa de
+> dados e a retenção interna.
 
 ### Fase 5 --- Operação segura
 
@@ -662,6 +669,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [ ] Termos de Uso publicados.
 - [x] Exportação e exclusão implementadas. → Exportação manual de
   backup/CSV e exclusão de conta no drawer (cascata + sessão limpa).
+- [x] Página web de exclusão de conta publicada. →
+  <https://marcooschina.github.io/LiftRank/excluir-conta.html> (S-06,
+  `9801f0a`), linkada na política.
 - [~] Retenção definida. → A política (S-04) descreve retenção por
   categoria; falta formalizar o descarte como processo interno (S-18).
 - [~] Canal de atendimento aos titulares. → E-mail
@@ -780,10 +790,12 @@ se houver requisito real de conta entre aparelhos ou sincronização.
 exclusão de conta local no drawer (S-02, cascata + sessão limpa);
 alteração de senha autenticada e reset sem credencial removido (S-03);
 política de privacidade revisada com backup, exportação, exclusão, retenção,
-LGPD e prazos de contato (S-04).
+LGPD e prazos de contato (S-04); página web de exclusão de conta publicada e
+linkada na política (S-06).
 
-1. Termos de Uso (S-08) e preparação da Play (S-05/S-06).
-2. Endurecer autenticação local (KDF lento, bloqueio de tentativas).
+1. Preencher a Play Console (S-05, bloqueado por acesso), copiando a URL da
+   página de exclusão; publicar Termos de Uso (S-08).
+2. Endurecer autenticação local (S-07 KDF lento, bloqueio de tentativas).
 3. Migrar a sessão para `expo-secure-store`, se aplicável.
 4. Só então avaliar backend/RLS/pagamentos/IA.
 
