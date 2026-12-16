@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Exclusão de conta — LiftRank</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f7f4ef;
+        --card: #ffffff;
+        --text: #211a14;
+        --muted: #5f554b;
+        --accent: #b34700;
+        --border: #e6ddd3;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 32px 16px 64px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+        line-height: 1.65;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 32px 28px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 1.75rem;
+        line-height: 1.25;
+      }
+      h2 {
+        margin: 32px 0 8px;
+        font-size: 1.1rem;
+        color: var(--accent);
+      }
+      p,
+      li {
+        margin: 8px 0;
+      }
+      ul,
+      ol {
+        padding-left: 22px;
+      }
+      .updated {
+        margin: 0 0 24px;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .callout {
+        margin: 20px 0;
+        padding: 14px 16px;
+        border-left: 4px solid var(--accent);
+        background: #fdf3ea;
+        border-radius: 8px;
+      }
+      a {
+        color: var(--accent);
+      }
+      footer {
+        margin-top: 32px;
+        padding-top: 16px;
+        border-top: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Exclusão de conta — LiftRank</h1>
+      <p class="updated">Última atualização: 16 de dezembro de 2026.</p>
+
+      <p>
+        Esta página explica como excluir sua conta e seus dados no LiftRank. O LiftRank funciona
+        offline: os dados ficam somente no aparelho onde o aplicativo está instalado. Por isso, a
+        exclusão é feita no próprio aparelho e não há conta em servidor para apagar remotamente.
+      </p>
+
+      <div class="callout">
+        <strong>Resumo:</strong> para excluir, entre na conta no app, abra o menu <strong>☰</strong>,
+        toque em <strong>Excluir conta</strong> e confirme duas vezes. A exclusão é imediata e
+        definitiva neste aparelho. Se você não consegue entrar, limpe os dados do LiftRank nas
+        configurações do Android ou desinstale o aplicativo — isso apaga todas as contas e todos os
+        treinos do LiftRank naquele aparelho.
+      </div>
+
+      <h2>1. Excluir a conta pelo aplicativo</h2>
+      <ol>
+        <li>Abra o LiftRank e entre na conta que deseja excluir.</li>
+        <li>Toque no botão de menu <strong>☰</strong> para abrir o menu lateral.</li>
+        <li>Toque em <strong>Excluir conta</strong>.</li>
+        <li>Confirme em <strong>Continuar</strong> e depois em <strong>Excluir tudo</strong>.</li>
+        <li>
+          O aplicativo encerra a sessão e volta para a tela de login. A conta não existe mais.
+        </li>
+      </ol>
+      <p>
+        O modo convidado (uso sem conta) não aparece como conta para excluir. Para apagar os dados
+        desse modo, limpe os dados do aplicativo ou desinstale o LiftRank.
+      </p>
+
+      <h2>2. O que é apagado</h2>
+      <ul>
+        <li>o cadastro da conta: nome, e-mail e hash da senha;</li>
+        <li>
+          o plano semanal, as sessões de treino, as séries, as cargas, as repetições e o cardio;
+        </li>
+        <li>a sessão ativa no aparelho, com retorno ao login.</li>
+      </ul>
+      <p>
+        A exclusão é definitiva. O LiftRank não mantém backup em nuvem próprio e o backup
+        automático do sistema Android está desativado para o aplicativo
+        (<code>android.allowBackup: false</code>). O catálogo de exercícios do aplicativo
+        permanece, e outras contas cadastradas no mesmo aparelho não são afetadas.
+      </p>
+
+      <h2>3. Esqueceu a senha ou não consegue entrar</h2>
+      <p>
+        O LiftRank não envia e-mails nem códigos e não oferece recuperação de senha por e-mail.
+        Como os dados ficam somente no aparelho, o desenvolvedor não consegue acessar nem excluir
+        sua conta remotamente.
+      </p>
+      <p>Se você esqueceu a senha e quer apagar os dados do LiftRank deste aparelho:</p>
+      <ol>
+        <li>Abra as <strong>Configurações do Android</strong>.</li>
+        <li>
+          Vá em <strong>Apps</strong> (ou <strong>Aplicativos</strong>) → <strong>LiftRank</strong>
+          → <strong>Armazenamento</strong>.
+        </li>
+        <li>
+          Toque em <strong>Limpar armazenamento</strong> (ou <strong>Limpar dados</strong>), ou
+          desinstale o LiftRank.
+        </li>
+      </ol>
+      <div class="callout">
+        <strong>Atenção:</strong> isso apaga todas as contas e todos os treinos do LiftRank naquele
+        aparelho, inclusive contas de outras pessoas que usem o mesmo aparelho. A ação é
+        irreversível.
+      </div>
+
+      <h2>4. Arquivos exportados</h2>
+      <p>
+        Se você gerou um backup JSON ou um histórico CSV na tela Stats, esses arquivos ficam fora do
+        aplicativo, no local ou serviço para onde você os compartilhou. A exclusão da conta não
+        apaga essas cópias: apague-as manualmente onde foram salvas ou compartilhadas.
+      </p>
+
+      <h2>5. Dúvidas e contato</h2>
+      <p>
+        Para dúvidas sobre exclusão, privacidade ou direitos previstos na LGPD, escreva para
+        <a href="mailto:contato.liftrank@gmail.com">contato.liftrank@gmail.com</a>. Respondemos em
+        até 5 dias úteis; pedidos formais de direitos da LGPD seguem os prazos legais indicados na
+        Política de Privacidade. Se você já escreveu para o suporte, as mensagens de e-mail seguem a
+        retenção descrita na política e podem ser excluídas a pedido pelo mesmo canal.
+      </p>
+
+      <h2>6. Mais informações</h2>
+      <p>
+        Consulte a <a href="privacidade.html">Política de Privacidade do LiftRank</a> para detalhes
+        sobre dados usados, armazenamento local, exportação manual, retenção e direitos previstos na
+        LGPD.
+      </p>
+
+      <footer>
+        LiftRank — aplicativo distribuído pelo Google Play. Esta página é o canal web de exclusão de
+        conta do aplicativo.
+      </footer>
+    </main>
+  </body>
+</html>
