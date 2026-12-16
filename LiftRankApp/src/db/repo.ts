@@ -558,20 +558,35 @@ export async function registerUser(
   }
 }
 
+interface StoredCredentials {
+  password: string;
+  password_hash: string;
+  password_salt: string;
+  password_algo: string;
+}
+
+async function verifyUserPassword(password: string, user: StoredCredentials): Promise<boolean> {
+  if (user.password_hash) {
+    return verifyPassword(password, {
+      hash: user.password_hash,
+      salt: user.password_salt,
+      algo: user.password_algo,
+    });
+  }
+  if (user.password) {
+    // Conta legada que ainda não passou pela migração de hash.
+    return constantTimeEquals(user.password, password);
+  }
+  return false;
+}
+
 export async function loginUser(
   db: SQLiteDatabase,
   email: string,
   password: string,
 ): Promise<{ success: boolean; error?: string; user?: User }> {
   try {
-    const user = await db.getFirstAsync<
-      User & {
-        password: string;
-        password_hash: string;
-        password_salt: string;
-        password_algo: string;
-      }
-    >(
+    const user = await db.getFirstAsync<User & StoredCredentials>(
       `SELECT id, name, email, password, password_hash, password_salt, password_algo
        FROM users WHERE email = ? COLLATE NOCASE`,
       email.trim().toLowerCase(),
@@ -580,27 +595,17 @@ export async function loginUser(
       return { success: false, error: 'Usuário não encontrado.' };
     }
 
-    let valid = false;
-    if (user.password_hash) {
-      valid = await verifyPassword(password, {
-        hash: user.password_hash,
-        salt: user.password_salt,
-        algo: user.password_algo,
-      });
-    } else if (user.password) {
-      // Conta legada que ainda não passou pela migração de hash.
-      valid = constantTimeEquals(user.password, password);
-      if (valid) {
-        const upgraded = await hashPassword(password);
-        await db.runAsync(
-          `UPDATE users SET password_hash = ?, password_salt = ?, password_algo = ?, password = ''
-           WHERE id = ?`,
-          upgraded.hash,
-          upgraded.salt,
-          upgraded.algo,
-          user.id,
-        );
-      }
+    const valid = await verifyUserPassword(password, user);
+    if (valid && !user.password_hash && user.password) {
+      const upgraded = await hashPassword(password);
+      await db.runAsync(
+        `UPDATE users SET password_hash = ?, password_salt = ?, password_algo = ?, password = ''
+         WHERE id = ?`,
+        upgraded.hash,
+        upgraded.salt,
+        upgraded.algo,
+        user.id,
+      );
     }
 
     if (!valid) {
@@ -633,19 +638,34 @@ export async function deleteUser(
   }
 }
 
-export async function resetPassword(
+/**
+ * Troca a senha somente depois de confirmar a senha atual da própria conta.
+ * Não existe reset por e-mail porque o app não tem servidor nem envio de mensagens.
+ */
+export async function changePassword(
   db: SQLiteDatabase,
-  email: string,
+  userId: number,
+  currentPassword: string,
   newPassword: string,
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const user = await db.getFirstAsync<{ id: number }>(
-      'SELECT id FROM users WHERE email = ? COLLATE NOCASE',
-      email.trim().toLowerCase(),
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return { success: false, error: 'Conta inválida.' };
+    }
+    const user = await db.getFirstAsync<StoredCredentials>(
+      `SELECT password, password_hash, password_salt, password_algo
+       FROM users WHERE id = ?`,
+      userId,
     );
     if (!user) {
-      return { success: false, error: 'Nenhuma conta encontrada com este e-mail.' };
+      return { success: false, error: 'Conta não encontrada.' };
     }
+
+    const valid = await verifyUserPassword(currentPassword, user);
+    if (!valid) {
+      return { success: false, error: 'Senha atual incorreta.' };
+    }
+
     const { hash, salt, algo } = await hashPassword(newPassword);
     await db.runAsync(
       `UPDATE users SET password_hash = ?, password_salt = ?, password_algo = ?, password = ''
@@ -653,11 +673,11 @@ export async function resetPassword(
       hash,
       salt,
       algo,
-      user.id,
+      userId,
     );
     return { success: true };
   } catch (e: any) {
-    return { success: false, error: e?.message ?? 'Erro ao redefinir a senha.' };
+    return { success: false, error: e?.message ?? 'Erro ao alterar a senha.' };
   }
 }
 

@@ -34,6 +34,7 @@ export default function TabsLayout() {
       }}>
       <Drawer.Screen name="(main)" options={{ title: 'Início' }} />
       <Drawer.Screen name="sobre" options={{ title: 'Sobre' }} />
+      <Drawer.Screen name="alterar-senha" options={{ title: 'Alterar senha' }} />
     </Drawer>
   );
 }

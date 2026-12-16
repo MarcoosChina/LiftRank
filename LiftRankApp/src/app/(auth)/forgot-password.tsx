@@ -1,155 +1,79 @@
-import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
-import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/primary-button';
-import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { resetPassword } from '@/db/repo';
-import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { openSupport, SUPPORT_EMAIL } from '@/utils/app-links';
 
+/**
+ * O LiftRank é local e não envia e-mails, então não existe recuperação de
+ * senha por e-mail. A tela explica isso com honestidade, indica o caminho
+ * autenticado (Alterar senha) e oferece suporte.
+ */
 export default function ForgotPasswordScreen() {
-  const db = useSQLiteContext();
   const theme = useTheme();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [success, setSuccess] = useState(false);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
 
-  async function handleReset() {
-    if (loading) {
-      return;
-    }
-    if (!email || !password || !confirm) {
-      setError('Preencha todos os campos.');
-      return;
-    }
-    if (password.length < 6) {
-      setError('A senha precisa ter ao menos 6 caracteres.');
-      return;
-    }
-    if (password !== confirm) {
-      setError('As senhas não conferem.');
-      return;
-    }
-
-    setLoading(true);
-    const res = await resetPassword(db, email, password);
-    setLoading(false);
-
-    if (!res.success) {
-      setError(res.error ?? 'Não foi possível redefinir a senha.');
-      return;
-    }
-    setError('');
-    setSuccess(true);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  function handleSupport() {
+    openSupport().catch((error) => {
+      if (__DEV__) console.warn('[forgot-password] nenhum app de e-mail disponível', error);
+    });
   }
 
   return (
     <ThemedView style={styles.flex}>
       <SafeAreaView style={styles.flex}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.flex}>
-          <ScrollView
-            contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}>
-            <View style={styles.header}>
-              <ThemedText type="title" style={{ fontSize: 36 }}>
-                LiftRank
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}>
+          <View style={styles.header}>
+            <ThemedText type="title" style={{ fontSize: 36 }}>
+              LiftRank
+            </ThemedText>
+            <ThemedText type="small" style={{ color: theme.textSecondary }}>
+              Recuperação de acesso
+            </ThemedText>
+          </View>
+
+          <ThemedView type="backgroundElement" style={styles.card}>
+            <ThemedText type="subtitle">Esqueceu a senha?</ThemedText>
+
+            <ThemedText type="small" style={{ color: theme.textSecondary, lineHeight: 21 }}>
+              O LiftRank funciona só neste aparelho e não envia e-mails nem códigos. Por isso
+              <ThemedText type="smallBold" style={{ color: theme.text }}>
+                {' '}
+                não é possível recuperar a senha por e-mail
               </ThemedText>
-              <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                Recuperação de acesso
+              .
+            </ThemedText>
+
+            <ThemedText type="small" style={{ color: theme.textSecondary, lineHeight: 21 }}>
+              Se você ainda está logado, troque a senha pelo menu do app em{' '}
+              <ThemedText type="smallBold" style={{ color: theme.accent }}>
+                Alterar senha
               </ThemedText>
-            </View>
+              , informando a senha atual.
+            </ThemedText>
 
-            <ThemedView type="backgroundElement" style={styles.card}>
-              <ThemedText type="subtitle">Esqueceu a senha?</ThemedText>
+            <ThemedText type="small" style={{ color: theme.textSecondary, lineHeight: 21 }}>
+              Se esqueceu e não consegue entrar, fale com o suporte. Como os dados são apenas
+              locais, a única forma de recomeçar no aparelho é limpar os dados do LiftRank nas
+              configurações do Android ou desinstalar e instalar de novo — isso apaga todas as
+              contas e todos os treinos deste aparelho.
+            </ThemedText>
 
-              {success ? (
-                <View style={{ gap: Spacing.three }}>
-                  <ThemedText type="small" style={{ color: theme.accent, lineHeight: 20 }}>
-                    Senha redefinida neste dispositivo. Entre com a nova senha para acessar sua conta.
-                  </ThemedText>
-                  <PrimaryButton label="VOLTAR AO LOGIN" onPress={() => router.replace('./login')} />
-                </View>
-              ) : (
-                <>
-                  <ThemedText type="small" style={{ color: theme.textSecondary, lineHeight: 20 }}>
-                    Sua conta fica apenas neste dispositivo, então não há envio de e-mail. Confirme o
-                    e-mail cadastrado e defina uma nova senha.
-                  </ThemedText>
+            <PrimaryButton label="FALAR COM O SUPORTE" tone="primary" onPress={handleSupport} />
 
-                  {Boolean(error) && (
-                    <ThemedText type="smallBold" style={{ color: theme.danger }}>
-                      {error}
-                    </ThemedText>
-                  )}
+            <ThemedText type="code" style={styles.email}>
+              {SUPPORT_EMAIL}
+            </ThemedText>
 
-                  <View style={styles.inputGroup}>
-                    <ThemedText type="small" style={styles.label}>
-                      E-mail
-                    </ThemedText>
-                    <TextField
-                      placeholder="seu@email.com"
-                      value={email}
-                      onChangeText={setEmail}
-                      autoCapitalize="none"
-                      keyboardType="email-address"
-                    />
-                  </View>
-
-                  <View style={styles.inputGroup}>
-                    <ThemedText type="small" style={styles.label}>
-                      Nova senha
-                    </ThemedText>
-                    <TextField
-                      placeholder="Mínimo 6 caracteres"
-                      value={password}
-                      onChangeText={setPassword}
-                      secureTextEntry
-                    />
-                  </View>
-
-                  <View style={styles.inputGroup}>
-                    <ThemedText type="small" style={styles.label}>
-                      Confirmar nova senha
-                    </ThemedText>
-                    <TextField
-                      placeholder="Repita a nova senha"
-                      value={confirm}
-                      onChangeText={setConfirm}
-                      secureTextEntry
-                    />
-                  </View>
-
-                  <PrimaryButton
-                    label={loading ? 'REDEFININDO...' : 'REDEFINIR SENHA'}
-                    onPress={handleReset}
-                    disabled={loading}
-                  />
-
-                  <Pressable
-                    style={{ alignSelf: 'center', marginTop: 8 }}
-                    onPress={() => router.back()}>
-                    <ThemedText type="smallBold" style={{ color: theme.accent }}>
-                      Voltar ao login
-                    </ThemedText>
-                  </Pressable>
-                </>
-              )}
-            </ThemedView>
-          </ScrollView>
-        </KeyboardAvoidingView>
+            <PrimaryButton label="VOLTAR AO LOGIN" onPress={() => router.replace('./login')} />
+          </ThemedView>
+        </ScrollView>
       </SafeAreaView>
     </ThemedView>
   );
@@ -173,10 +97,9 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
     gap: Spacing.three,
   },
-  inputGroup: {
-    gap: 6,
-  },
-  label: {
+  email: {
+    fontSize: 10,
+    textAlign: 'center',
     color: '#A89C8F',
   },
 });

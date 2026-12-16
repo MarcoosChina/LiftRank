@@ -15,11 +15,11 @@ status e critério de conclusão.
 
 ## Próximo a fazer
 
-> **S-03 — Corrigir a recuperação de senha** · `P0` · esforço `M`
-> Motivo: `forgot-password.tsx` troca a senha apenas informando o e-mail,
-> sem provar posse. Em aparelho compartilhado, qualquer pessoa assume a
-> conta. Criar "Alterar senha" autenticado e tornar o "Esqueci minha
-> senha" honesto (sem recuperação por e-mail).
+> **S-04 — Atualizar a Política de Privacidade** · `P0` · esforço `S`
+> Motivo: a política precisa refletir o backup do Android desativado, a
+> exclusão de conta no app, a troca de senha autenticada, a exportação
+> manual de backup/CSV e o canal de contato. A página já recebeu as
+> menções de exclusão e senha no S-03; falta a revisão completa.
 
 ## Como ler
 
@@ -35,11 +35,11 @@ status e critério de conclusão.
 
 | Urgência | Feitos | Total |
 |---|---|---|
-| P0 | 2 | 6 |
+| P0 | 3 | 6 |
 | P1 | 0 | 8 |
 | P2 | 0 | 8 |
 | P3 | 0 | 5 |
-| **Geral** | **2** | **27** |
+| **Geral** | **3** | **27** |
 
 ## Índice
 
@@ -47,7 +47,7 @@ status e critério de conclusão.
 |---|---|---|---|---|
 | **S-01** | Desativar o backup automático do Android | P0 | S | ✅ feito (`8fc85f6`) |
 | **S-02** | Exclusão de conta dentro do app | P0 | M | ✅ feito (`3ee0cac`) |
-| **S-03** | Corrigir a recuperação de senha | P0 | M | ⏳ |
+| **S-03** | Corrigir a recuperação de senha | P0 | M | ✅ feito (`1fa02d4`) |
 | **S-04** | Atualizar a Política de Privacidade | P0 | S | ⏳ |
 | **S-05** | Preencher "Segurança dos dados" no Play Console | P0 | S | ⏳ |
 | **S-06** | Definir o enquadramento da exclusão de conta | P0 | S/M | ⏳ |
@@ -124,19 +124,36 @@ status e critério de conclusão.
     Coberto por tipos, lint e testes unitários; falta conferir o fluxo
     visual em build de teste no aparelho.
 
-- [ ] **S-03 · Corrigir a recuperação de senha** · `P0` · `M`
-  - **Por quê:** `forgot-password.tsx` troca a senha apenas informando o
+- [x] **S-03 · Corrigir a recuperação de senha** · `P0` · `M` · ✅
+  - **Por quê:** `forgot-password.tsx` trocava a senha apenas informando o
     e-mail, sem provar posse. Em aparelho compartilhado, qualquer pessoa
-    assume a conta e vê o histórico do dono anterior.
-  - **O que fazer:**
-    - Criar "Alterar senha" autenticado, exigindo a senha atual.
-    - Trocar o "Esqueci minha senha" por um fluxo honesto: explicar que
-      não há recuperação por e-mail e oferecer apagar a conta local para
-      recomeçar (com aviso de perda de dados), ou contatar o suporte.
-    - Remover o `resetPassword` sem credencial (ou restringi-lo ao
-      usuário logado).
+    assumia a conta e via o histórico do dono anterior.
+  - **O que foi feito:**
+    - `changePassword(db, userId, senhaAtual, novaSenha)` em
+      `src/db/repo.ts`: verifica a senha atual (hash+salt atual ou conta
+      legada), grava novo hash+salt e limpa a coluna legada. `loginUser`
+      passou a compartilhar o mesmo verificador.
+    - `resetPassword` sem credencial foi **removido** junto com o teste
+      antigo; `change-password.test.ts` cobre id inválido, conta ausente,
+      senha atual errada, troca correta, conta legada e erro do banco.
+    - Nova tela `(tabs)/alterar-senha.tsx`, acessível pelo drawer quando
+      logado, com senha atual, nova senha, confirmação e validação de
+      mínimo 6 caracteres. Sem sessão, redireciona para o login.
+    - `forgot-password.tsx` virou um fluxo honesto: explica que não há
+      recuperação por e-mail, indica "Alterar senha" para quem está logado,
+      oferece suporte por e-mail e avisa que limpar os dados/desinstalar
+      apaga todas as contas e treinos do aparelho.
+    - `docs/privacidade.html`: seção 4 atualizada com exclusão de conta,
+      troca autenticada de senha e ausência de recuperação por e-mail.
+  - **Decisão registrada:** não há botão de apagar conta sem login na tela
+    de senha esquecida. Como o app é offline, qualquer pessoa com o e-mail
+    de outra poderia apagar os dados dela; o fluxo oferece suporte e o
+    caminho seguro (limpar dados do app/reinstalar, com aviso de perda).
+  - **Feito em:** `1fa02d4` (branch `bugfix/recuperacao-senha`).
   - **Pronto quando:** não é possível trocar a senha de outra pessoa sem
-    a senha atual; o novo fluxo está descrito na política.
+    a senha atual; o novo fluxo está descrito na política. → Coberto por
+    tipos, lint e testes unitários; falta conferir o visual no aparelho
+    em build de teste.
 
 - [ ] **S-04 · Atualizar a Política de Privacidade** · `P0` · `S`
   - **Por quê:** a política precisa refletir o comportamento real do app
@@ -398,3 +415,4 @@ Uma tarefa só fecha quando:
 | 16/12/2026 | Criação do backlog com 27 itens (P0–P3). |
 | 16/12/2026 | Índice completo com status, progresso e "próximo a fazer"; S-01 marcado como feito (`8fc85f6`). |
 | 16/12/2026 | S-02 concluído (`3ee0cac`): exclusão de conta no drawer, cascata com FK ligada e sessão limpa; próximo é S-03. |
+| 16/12/2026 | S-03 concluído (`1fa02d4`): reset sem prova removido, "Alterar senha" exige senha atual, "Esqueci" honesto e política atualizada; próximo é S-04. |

@@ -108,9 +108,10 @@ conta entre aparelhos; hoje os dados são locais por decisão de produto.
 3. Nunca colocar no aplicativo chaves administrativas, `service_role`,
     segredos de pagamento ou chaves privadas de IA.
 4. **Exclusão de conta:** implementada no drawer (S-02), com dupla
-    confirmação, cascata no SQLite e limpeza da sessão. Falta refletir na
-    política (S-04) e definir o enquadramento/link web exigido pela Play
-    (S-06).
+    confirmação, cascata no SQLite e limpeza da sessão. A troca de senha
+    agora exige a senha atual (S-03); o reset sem credencial foi removido.
+    Falta concluir a revisão da política (S-04) e definir o
+    enquadramento/link web exigido pela Play (S-06).
 5. O `eas.json` já tem perfis `development`, `preview` e `production`,
     mas ainda não há separação de segredos/ambientes.
 
@@ -298,7 +299,7 @@ Cuidados de produto:
   log estruturado nem de produção.
 - **#33 Monitoramento:** ❌ não existe.
 - **#34 Resposta a incidentes:** ❌ não documentada.
-- **#36 Testes de segurança:** há 29 testes funcionais (`jest`), `tsc`,
+- **#36 Testes de segurança:** há 42 testes funcionais (`jest`), `tsc`,
   `lint` e `expo export`; **não há** testes específicos de isolamento
   entre contas, rate limit ou autorização.
 - **#37 Revisão de código:** há fluxo de branch/merge definido no
@@ -530,9 +531,10 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [ ] Implementar MFA para administradores.
 - [ ] Testar isolamento entre duas contas.
 
-> **Hoje:** cadastro, login, reset local, logout e exclusão de conta já
-> existem; faltam verificação de e-mail, expiração de sessão e um reset
-> de senha com prova de posse (S-03).
+> **Hoje:** cadastro, login, alteração de senha autenticada (exige a
+> senha atual), logout e exclusão de conta já existem; não há reset por
+> e-mail (o app é local). Faltam verificação de e-mail, expiração de
+> sessão e KDF lento.
 
 ### Fase 3 --- APIs e integridade
 
@@ -604,7 +606,7 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 
 ### Fase 8 --- Auditoria e lançamento
 
-- [ ] Testar autenticação e recuperação de conta.
+- [ ] Testar autenticação e alteração de senha.
 - [ ] Testar isolamento entre usuários.
 - [ ] Testar APIs e operações privilegiadas.
 - [ ] Testar exclusão e exportação.
@@ -750,7 +752,7 @@ Backend: nenhum. Nuvem: nenhuma. Autenticação externa: nenhuma.
 
 | Gravidade | Risco |
 | --- | --- |
-| Alta | Reset de senha local não prova posse do e-mail (qualquer um com acesso ao aparelho troca a senha). |
+| Alta | Reset de senha local não prova posse do e-mail (qualquer um com acesso ao aparelho troca a senha). → **Resolvido no S-03** (`resetPassword` removido; troca exige a senha atual). |
 | Alta | Sem exclusão de conta no app; a Play Store exige esse fluxo. → **Resolvido no S-02** (`deleteUser` + drawer). |
 | Média | Banco SQLite não criptografado em repouso; acesso físico ao aparelho expõe os dados. |
 | Média | Sem verificação de e-mail, expiração de sessão ou bloqueio por tentativas. |
@@ -766,9 +768,10 @@ se houver requisito real de conta entre aparelhos ou sincronização.
 **5. Plano incremental**
 
 **Concluído:** backup do sistema Android desativado (`android.allowBackup: false`);
-exclusão de conta local no drawer (S-02, cascata + sessão limpa).
+exclusão de conta local no drawer (S-02, cascata + sessão limpa);
+alteração de senha autenticada e reset sem credencial removido (S-03).
 
-1. Termos de Uso e política de privacidade atualizada (exclusão de conta já está no app).
+1. Termos de Uso e revisão completa da política de privacidade (backup, exportação e contato).
 2. Endurecer autenticação local (KDF lento, bloqueio de tentativas).
 3. Migrar a sessão para `expo-secure-store`, se aplicável.
 4. Só então avaliar backend/RLS/pagamentos/IA.
@@ -777,7 +780,7 @@ exclusão de conta local no drawer (S-02, cascata + sessão limpa).
 
 - Isolamento entre duas contas locais.
 - Exclusão de conta e exportação de dados.
-- Fluxo de login/reset e bloqueio por tentativas.
+- Fluxo de login/alteração de senha e bloqueio por tentativas.
 - Regressão funcional (`tsc`, `lint`, `jest`, `expo export`).
 
 **Princípio orientador:** preservar o que já funciona no LiftRank,

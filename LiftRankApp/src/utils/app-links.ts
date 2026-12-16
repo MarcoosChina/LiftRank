@@ -24,3 +24,10 @@ export function openFeedback() {
   const body = encodeURIComponent(`\n\n---\nApp: LiftRank ${APP_VERSION}\n`);
   return Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`);
 }
+
+/** Abre o app de e-mail com assunto de suporte (ex.: acesso à conta). */
+export function openSupport() {
+  const subject = encodeURIComponent(`Suporte LiftRank ${APP_VERSION} - acesso à conta`);
+  const body = encodeURIComponent(`\n\n---\nApp: LiftRank ${APP_VERSION}\n`);
+  return Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`);
+}
