@@ -88,7 +88,7 @@ export function AppDrawer({ navigation }: DrawerContentComponentProps) {
 
   const level = computeLevel(totals.volume, totals.sessions);
 
-  function goTo(route: '(main)' | 'sobre') {
+  function goTo(route: '(main)' | 'sobre' | 'alterar-senha') {
     navigation.navigate(route);
     navigation.closeDrawer();
   }
@@ -195,6 +195,7 @@ export function AppDrawer({ navigation }: DrawerContentComponentProps) {
         <View style={styles.divider} />
         {isLoggedIn ? (
           <>
+            <DrawerRow label="Alterar senha" onPress={() => goTo('alterar-senha')} />
             <DrawerRow label="Sair da conta" tone="danger" onPress={handleAccount} />
             <DrawerRow
               label="Excluir conta"
