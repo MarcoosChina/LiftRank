@@ -34,7 +34,7 @@ export default function LoginScreen() {
     useAuthStore.getState().setSession(res.user);
     setError('');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    router.replace('/(tabs)');
+    router.replace('/');
   }
 
   return (
@@ -118,7 +118,7 @@ export default function LoginScreen() {
               style={styles.guestButton}
               onPress={() => {
                 useAuthStore.getState().clearSession();
-                router.replace('/(tabs)');
+                router.replace('/');
               }}>
               <ThemedText type="smallBold" style={{ color: theme.textSecondary, textAlign: 'center' }}>
                 Entrar sem conta (Modo Local)

@@ -20,7 +20,7 @@ export default function SobreScreen() {
       router.back();
       return;
     }
-    router.replace('/(tabs)');
+    router.replace('/');
   }
 
   function handlePrivacy() {
