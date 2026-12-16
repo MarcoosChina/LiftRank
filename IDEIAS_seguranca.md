@@ -10,7 +10,7 @@
 **Hospedagem/distribuição:** builds no EAS (AAB para Android); sem backend hospedado; política de privacidade no GitHub Pages\
 **Pagamentos:** assinatura planejada (não implementada)\
 **IA:** integração planejada (não implementada)\
-**Política de Privacidade:** publicada em https://marcooschina.github.io/LiftRank/privacidade.html\
+**Política de Privacidade:** publicada em <https://marcooschina.github.io/LiftRank/privacidade.html\>
 **Objetivo deste documento:** consolidar os pontos discutidos sobre
 segurança, LGPD, operação e preparação para publicação do LiftRank.
 
@@ -29,13 +29,14 @@ identificado". A arquitetura abaixo foi conferida diretamente no código do
 projeto.
 
 | Camada | Como está hoje | Observação |
-|---|---|---|
+| --- | --- | --- |
 | Aplicativo | React Native 0.88 + React 19.3 + Expo SDK 58 | TypeScript |
 | Navegação | **Expo Router 58** (Stack, Drawer e TopTabs) | Rotas em `src/app/` |
 | Banco | **SQLite local** via `expo-sqlite` (`liftrank.db`) | Dados no aparelho |
 | Tabelas | `users`, `exercises`, `plan`, `sessions`, `sets`, `cardio` | Schema v5, WAL, FKs |
 | Sessão | **`expo-sqlite/kv-store`**, chave `liftrank:auth-session` | Não é token remoto |
 | Autenticação | Login local (SHA-256 + salt por usuário) | Sem e-mail verificado |
+| Backup do sistema | **Desativado** (`android.allowBackup: false`) | Android não copia o banco para o Google Drive |
 | Backend | **Nenhum** | Sem API, sem nuvem |
 | Build | **EAS Build** (perfis development/preview/production) | Produção = AAB |
 | Distribuição | Google Play | Ainda não publicada |
@@ -54,17 +55,18 @@ Sem backend, sem banco na nuvem e sem serviço de autenticação externo.
 ### O que já existe e o que ainda não existe
 
 | Tema | Situação |
-|---|---|
+| --- | --- |
 | Política de Privacidade publicada | ✅ |
 | Consultas SQL parametrizadas | ✅ |
 | Senha com hash + salt (nunca texto puro) | ✅ |
 | Isolamento por usuário (`user_id`) nas consultas locais | ⚠️ só no cliente |
 | Sessão persistida localmente | ⚠️ sem expiração/renovação |
+| Backup do sistema (Android) desativado | ✅ |
 | Verificação de e-mail | ❌ |
 | Exclusão de conta | ❌ (só logout) |
 | Rate limiting / bloqueio de tentativas | ❌ |
 | Criptografia do SQLite em repouso | ❌ |
-| Backups automáticos | ❌ (há exportação manual) |
+| Backups automáticos (servidor) | ❌ (há exportação manual) |
 | Termos de Uso | ❌ |
 | Pagamentos e IA | ❌ (planejados) |
 
@@ -77,7 +79,7 @@ A tabela abaixo separa o que está confirmado do que é apenas recomendação
 para uma eventual evolução.
 
 | Componente | Hoje (confirmado) | Recomendado / futuro |
-|---|---|---|
+| --- | --- | --- |
 | Aplicativo | React Native + Expo | — |
 | Navegação | **Expo Router 58** | — |
 | Banco | **SQLite local (`liftrank.db`)** | Avaliar Supabase/PostgreSQL se houver conta entre aparelhos |
@@ -97,18 +99,18 @@ conta entre aparelhos; hoje os dados são locais por decisão de produto.
 
 ### Cuidados específicos do Expo
 
-1.  Hoje a sessão fica em `expo-sqlite/kv-store` (SQLite), não em token
+1. Hoje a sessão fica em `expo-sqlite/kv-store` (SQLite), não em token
     remoto. Se surgir autenticação com token, não armazenar em
     AsyncStorage sem avaliação de risco; avaliar `expo-secure-store`.
-2.  Variáveis com prefixo `EXPO_PUBLIC_` são incorporadas ao aplicativo
+2. Variáveis com prefixo `EXPO_PUBLIC_` são incorporadas ao aplicativo
     e não podem conter segredos. **Hoje não há variáveis `EXPO_PUBLIC_`
     no projeto.**
-3.  Nunca colocar no aplicativo chaves administrativas, `service_role`,
+3. Nunca colocar no aplicativo chaves administrativas, `service_role`,
     segredos de pagamento ou chaves privadas de IA.
-4.  **Pendente no projeto:** hoje existe apenas "Sair da conta". A
+4. **Pendente no projeto:** hoje existe apenas "Sair da conta". A
     exclusão de conta ainda precisa ser implementada, junto dos
     mecanismos externos exigidos pelas lojas.
-5.  O `eas.json` já tem perfis `development`, `preview` e `production`,
+5. O `eas.json` já tem perfis `development`, `preview` e `production`,
     mas ainda não há separação de segredos/ambientes.
 
 ------------------------------------------------------------------------
@@ -123,7 +125,7 @@ depende de funcionalidades e tecnologias adotadas.
 ### 2.1 Segurança e proteção
 
 | Nº | Elemento | Prioridade | Implementação prevista |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | Autenticação segura | Essencial | Login seguro, recuperação de conta, verificação de e-mail quando aplicável e gerenciamento de sessões. Avaliar substituir o login próprio por autenticação gerenciada. |
 | 2 | Controle de acesso | Essencial | Cada usuário só pode consultar e alterar seus próprios dados. Aplicar autorização no backend/banco, não apenas na interface. |
 | 3 | Criptografia de dados | Essencial | Usar criptografia em trânsito e em repouso oferecida/configurada nos serviços. Avaliar proteção adicional para dados especialmente sensíveis. |
@@ -170,7 +172,7 @@ depende de funcionalidades e tecnologias adotadas.
 ### 2.2 LGPD e privacidade
 
 | Nº | Elemento | Prioridade | Implementação prevista |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 11 | Política de Privacidade | Essencial | Explicar dados tratados, finalidades, bases legais, compartilhamentos, retenção, direitos e canais de contato. |
 | 12 | Bases legais | Essencial | Mapear a base legal por finalidade. Não usar consentimento como justificativa automática para todo tratamento. Avaliar com cuidado dados pessoais sensíveis. |
 | 13 | Minimização de dados | Essencial | Coletar apenas dados necessários. Evitar CPF, endereço, telefone e localização precisa se não forem necessários. |
@@ -200,7 +202,7 @@ depende de funcionalidades e tecnologias adotadas.
 #### Categorias de dados previstas
 
 | Categoria | Exemplos | Cuidados |
-|---|---|---|
+| --- | --- | --- |
 | Conta | E-mail, identificador de usuário, credenciais gerenciadas | Acesso restrito; não armazenar senha em texto puro. |
 | Treino | Exercícios, séries, cargas, repetições, datas | Isolamento por usuário e coleta limitada ao necessário. |
 | Gamificação | XP, níveis, conquistas, streaks | Integridade: valores importantes calculados no servidor. |
@@ -246,7 +248,7 @@ exercício regular de direitos.
 ### 2.3 Consumidor e negócios
 
 | Nº | Elemento | Prioridade | Implementação prevista |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 21 | Termos de Uso | Essencial | Definir regras, responsabilidades, condições e limites do serviço. |
 | 22 | Transparência de preços | Condicional | Exibir preços, período, renovação e condições antes da contratação. |
 | 23 | Cobranças transparentes | Condicional | Informar valor, periodicidade, forma de cobrança e renovação. |
@@ -271,7 +273,7 @@ Cuidados de produto:
 ### 2.4 Produção e responsabilidade
 
 | Nº | Elemento | Prioridade | Implementação prevista |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 31 | Backups automatizados | Essencial na operação | Backups periódicos, protegidos, separados do ambiente principal e com testes de restauração. |
 | 32 | Logs seguros | Essencial na operação | Registrar eventos relevantes sem gravar senhas, tokens, segredos ou dados pessoais desnecessários. |
 | 33 | Monitoramento de ameaças | Recomendado | Alertas para falhas, tentativas suspeitas, abuso e anomalias. |
@@ -287,7 +289,9 @@ Cuidados de produto:
 
 - **#31 Backups automatizados:** ❌ não existem. Há **exportação manual**
   de backup do banco e CSV na tela Stats (`exportDatabaseBackup` e
-  `exportWorkoutsCsv`).
+  `exportWorkoutsCsv`). O **backup do sistema Android** é outro assunto:
+  foi desativado (`android.allowBackup: false`) para o banco não ser
+  copiado ao Google Drive.
 - **#32 Logs seguros:** só há `console.warn` em desenvolvimento; não há
   log estruturado nem de produção.
 - **#33 Monitoramento:** ❌ não existe.
@@ -356,7 +360,7 @@ momento de cada incidente.
 **Hoje** o banco `liftrank.db` tem estas tabelas:
 
 | Tabela | Finalidade |
-|---|---|
+| --- | --- |
 | `users` | Conta local: nome, e-mail, `password_hash`, `password_salt`, `password_algo`, `created_at`. A coluna legada `password` é mantida vazia. |
 | `exercises` | Catálogo com seed de 27 exercícios (`strength`/`cardio`). |
 | `plan` | Plano semanal por `user_id`/`weekday`/`exercise_id`. |
@@ -628,6 +632,8 @@ antes de identificar a arquitetura e fazer cópias de segurança.
   expostos. → Hoje: filtro por `user_id` no SQLite; sem RLS.
 - [ ] Testes de isolamento entre usuários. (Não há testes específicos.)
 - [x] Segredos fora do aplicativo. → Não há chaves/segredos no bundle.
+- [x] Backup do sistema desativado. → `android.allowBackup: false`
+  (commit `8fc85f6`).
 - [ ] Rate limiting. (Não existe.)
 - [~] HTTPS e validação das APIs. → Não há API; a única URL externa é
   HTTPS (GitHub Pages).
@@ -639,7 +645,7 @@ antes de identificar a arquitetura e fazer cópias de segurança.
   falta formalizar como inventário LGPD.
 - [ ] Bases legais definidas por finalidade.
 - [x] Política de Privacidade publicada. →
-  https://marcooschina.github.io/LiftRank/privacidade.html
+  <https://marcooschina.github.io/LiftRank/privacidade.html>
 - [ ] Termos de Uso publicados.
 - [ ] Exportação e exclusão implementadas. → Há exportação manual de
   backup/CSV; exclusão de conta não existe.
@@ -676,39 +682,39 @@ Consultar sempre a documentação vigente antes de implementar:
 ### LGPD e ANPD
 
 - Lei nº 13.709/2018 --- LGPD:
-  https://www.planalto.gov.br/ccivil_03/\_ato2015-2018/2018/lei/l13709.htm
-- Portal da ANPD: https://www.gov.br/anpd/pt-br
+  <https://www.planalto.gov.br/ccivil_03/\_ato2015-2018/2018/lei/l13709.htm>
+- Portal da ANPD: <https://www.gov.br/anpd/pt-br>
 - Resolução CD/ANPD nº 15/2024 --- Regulamento de Comunicação de
-  Incidente de Segurança: https://www.gov.br/anpd/pt-br
+  Incidente de Segurança: <https://www.gov.br/anpd/pt-br>
 - Guias e materiais para agentes de tratamento de pequeno porte:
-  https://www.gov.br/anpd/pt-br
+  <https://www.gov.br/anpd/pt-br>
 
 ### Expo
 
-- Expo Docs: https://docs.expo.dev/
-- SecureStore: https://docs.expo.dev/versions/latest/sdk/securestore/
-- EAS Build: https://docs.expo.dev/build/introduction/
+- Expo Docs: <https://docs.expo.dev/>
+- SecureStore: <https://docs.expo.dev/versions/latest/sdk/securestore/>
+- EAS Build: <https://docs.expo.dev/build/introduction/>
 
 ### Supabase (se escolhido)
 
-- Documentação: https://supabase.com/docs
-- Auth: https://supabase.com/docs/guides/auth
+- Documentação: <https://supabase.com/docs>
+- Auth: <https://supabase.com/docs/guides/auth>
 - Row Level Security:
-  https://supabase.com/docs/guides/database/postgres/row-level-security
-- Edge Functions: https://supabase.com/docs/guides/functions
+  <https://supabase.com/docs/guides/database/postgres/row-level-security>
+- Edge Functions: <https://supabase.com/docs/guides/functions>
 
 ### Segurança de aplicações
 
 - OWASP Application Security Verification Standard:
-  https://owasp.org/www-project-application-security-verification-standard/
-- OWASP Mobile Application Security: https://mas.owasp.org/
+  <https://owasp.org/www-project-application-security-verification-standard/>
+- OWASP Mobile Application Security: <https://mas.owasp.org/>
 
 ### Lojas
 
 - Google Play --- requisitos de exclusão de conta:
-  https://support.google.com/googleplay/android-developer/answer/13327111
+  <https://support.google.com/googleplay/android-developer/answer/13327111>
 - Apple --- Account Deletion:
-  https://developer.apple.com/support/offering-account-deletion-in-your-app/
+  <https://developer.apple.com/support/offering-account-deletion-in-your-app/>
 
 ------------------------------------------------------------------------
 
@@ -739,12 +745,12 @@ Backend: nenhum. Nuvem: nenhuma. Autenticação externa: nenhuma.
 **3. Riscos encontrados (por gravidade)**
 
 | Gravidade | Risco |
-|---|---|
+| --- | --- |
 | Alta | Reset de senha local não prova posse do e-mail (qualquer um com acesso ao aparelho troca a senha). |
 | Alta | Sem exclusão de conta no app; a Play Store exige esse fluxo. |
 | Média | Banco SQLite não criptografado em repouso; acesso físico ao aparelho expõe os dados. |
 | Média | Sem verificação de e-mail, expiração de sessão ou bloqueio por tentativas. |
-| Baixa | Sem backup automático (existe exportação manual). |
+| Baixa | Sem backup automático de servidor (existe exportação manual); o backup do sistema Android está desativado. |
 | Baixa | Sem Termos de Uso publicados. |
 
 **4. Decisão sobre backend**
@@ -754,6 +760,8 @@ política de privacidade declara isso. Migrar para Supabase/PostgreSQL só
 se houver requisito real de conta entre aparelhos ou sincronização.
 
 **5. Plano incremental**
+
+**Concluído:** backup do sistema Android desativado (`android.allowBackup: false`).
 
 1. Exclusão de conta + Termos de Uso (exigências de loja).
 2. Endurecer autenticação local (KDF lento, bloqueio de tentativas).

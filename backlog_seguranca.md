@@ -1,0 +1,384 @@
+# backlog_seguranca.md
+
+## LiftRank — Backlog de segurança e privacidade
+
+**Criado em:** 16/12/2026\
+**Atualizado em:** 16/12/2026\
+**Origem:** `IDEIAS_seguranca.md` (plano) + auditoria do código\
+**Objetivo:** transformar o plano em tarefas executáveis, com urgência,
+status e critério de conclusão.
+
+> Este backlog não substitui o plano nem parecer jurídico. Ele organiza
+> o que fazer, em que ordem e por quê. A urgência considera o risco real
+> do LiftRank **hoje**: app offline, SQLite local, sem backend, sem
+> pagamentos e sem IA.
+
+## Próximo a fazer
+
+> **S-02 — Exclusão de conta no app** · `P0` · esforço `M`
+> Motivo: hoje só existe "Sair". A LGPD garante o direito de eliminação e
+> a Play pergunta sobre exclusão no formulário de Segurança dos dados.
+> O banco já tem `ON DELETE CASCADE`, então o custo é baixo.
+
+## Como ler
+
+- **ID:** `S-01` a `S-27` (S = segurança). A numeração segue a ordem de
+  prioridade, não a ordem de execução.
+- **Urgência:** `P0` bloqueia publicação · `P1` antes do lançamento
+  público · `P2` primeiras atualizações · `P3` futuro/condicional.
+- **Esforço:** `S` até 1h · `M` 1 a 4h · `L` mais de 4h ou mudança de
+  build.
+- **Status:** ✅ feito · 🚧 em andamento · ⏳ pendente · ⛔ bloqueado.
+
+### Progresso
+
+| Urgência | Feitos | Total |
+|---|---|---|
+| P0 | 1 | 6 |
+| P1 | 0 | 8 |
+| P2 | 0 | 8 |
+| P3 | 0 | 5 |
+| **Geral** | **1** | **27** |
+
+## Índice
+
+| ID | Tarefa | Urgência | Esforço | Status |
+|---|---|---|---|---|
+| **S-01** | Desativar o backup automático do Android | P0 | S | ✅ feito (`8fc85f6`) |
+| **S-02** | Exclusão de conta dentro do app | P0 | M | ⏳ |
+| **S-03** | Corrigir a recuperação de senha | P0 | M | ⏳ |
+| **S-04** | Atualizar a Política de Privacidade | P0 | S | ⏳ |
+| **S-05** | Preencher "Segurança dos dados" no Play Console | P0 | S | ⏳ |
+| **S-06** | Definir o enquadramento da exclusão de conta | P0 | S/M | ⏳ |
+| **S-07** | Migrar o hash de senha para um KDF lento | P1 | M | ⏳ |
+| **S-08** | Publicar Termos de Uso | P1 | S | ⏳ |
+| **S-09** | Endurecer a política de senha | P1 | S | ⏳ |
+| **S-10** | Testes de exclusão de conta | P1 | S | ⏳ |
+| **S-11** | Testes de isolamento entre contas | P1 | S | ⏳ |
+| **S-12** | Auditoria de dependências | P1 | S | ⏳ |
+| **S-13** | Revisar logs | P1 | S | ⏳ |
+| **S-14** | Revisar a exportação de backup | P1 | S | ⏳ |
+| **S-15** | Atraso progressivo após tentativas falhas | P2 | S | ⏳ |
+| **S-16** | Expiração de sessão ou bloqueio biométrico | P2 | M | ⏳ |
+| **S-17** | Mapa de dados LGPD formal | P2 | M | ⏳ |
+| **S-18** | Definir retenção e descarte | P2 | S | ⏳ |
+| **S-19** | Procedimento de resposta a incidentes | P2 | S | ⏳ |
+| **S-20** | Migrar a sessão para `expo-secure-store` | P2 | S | ⏳ |
+| **S-21** | Remover a coluna legada `password` | P2 | S | ⏳ |
+| **S-22** | Avaliar criptografia do SQLite (SQLCipher) | P2 | L | ⏳ |
+| **S-23** | Backend e sincronização (Supabase + RLS) | P3 | L | ⏳ |
+| **S-24** | Pagamentos com validação no servidor | P3 | L | ⏳ |
+| **S-25** | IA via backend | P3 | L | ⏳ |
+| **S-26** | Monitoramento e backups automáticos | P3 | L | ⏳ |
+| **S-27** | MFA e privilégios administrativos | P3 | L | ⏳ |
+
+------------------------------------------------------------------------
+
+## P0 — Bloqueia publicação
+
+- [x] **S-01 · Desativar o backup automático do Android** · `P0` · `S` · ✅
+  - **Por quê:** `android.allowBackup` não estava definido no `app.json`
+    e o padrão do Expo/Android é `true`. O sistema podia copiar o sandbox
+    do app (incluindo `liftrank.db` com e-mail, hash de senha e treinos)
+    para o Google Drive do usuário.
+  - **Risco:** a Política de Privacidade afirma que os dados não vão para
+    a nuvem e que "não há backup em nuvem". Sem a correção, isso era
+    falso.
+  - **O que foi feito:** `"allowBackup": false` em `expo.android` no
+    `LiftRankApp/app.json`.
+  - **Feito em:** `ef5fb79` (commit) e `8fc85f6` (merge na `main`).
+  - **Pronto quando:** build novo sem backup; reinstalar o app não
+    restaura dados antigos; política continua correta. → A flag só vale
+    em build gerado após o merge; o app já instalado mantém o
+    comportamento antigo até atualizar.
+
+- [ ] **S-02 · Exclusão de conta dentro do app** · `P0` · `M`
+  - **Por quê:** hoje só existe "Sair". A LGPD garante o direito de
+    eliminação e o formulário de Segurança dos dados da Play pergunta
+    sobre exclusão. O banco já tem `ON DELETE CASCADE`, então a tarefa é
+    barata.
+  - **O que fazer:**
+    - Criar `deleteUser(db, userId)` em `src/db/repo.ts`
+      (`DELETE FROM users WHERE id = ?`; as cascatas removem `plan`,
+      `sessions`, `sets` e `cardio`).
+    - Limpar a sessão (`useAuthStore.clearSession`) e a chave
+      `liftrank:auth-session` no `expo-sqlite/kv-store`.
+    - Adicionar entrada no drawer (área da conta) com confirmação dupla e
+      aviso de perda definitiva.
+    - Bloquear a exclusão do usuário padrão/convidado (`user_id = 1`).
+  - **Pronto quando:** a conta e todos os treinos somem, o app volta ao
+    login, nada sobra no `kv-store` e outro usuário não é afetado.
+
+- [ ] **S-03 · Corrigir a recuperação de senha** · `P0` · `M`
+  - **Por quê:** `forgot-password.tsx` troca a senha apenas informando o
+    e-mail, sem provar posse. Em aparelho compartilhado, qualquer pessoa
+    assume a conta e vê o histórico do dono anterior.
+  - **O que fazer:**
+    - Criar "Alterar senha" autenticado, exigindo a senha atual.
+    - Trocar o "Esqueci minha senha" por um fluxo honesto: explicar que
+      não há recuperação por e-mail e oferecer apagar a conta local para
+      recomeçar (com aviso de perda de dados), ou contatar o suporte.
+    - Remover o `resetPassword` sem credencial (ou restringi-lo ao
+      usuário logado).
+  - **Pronto quando:** não é possível trocar a senha de outra pessoa sem
+    a senha atual; o novo fluxo está descrito na política.
+
+- [ ] **S-04 · Atualizar a Política de Privacidade** · `P0` · `S`
+  - **Por quê:** a política precisa refletir o comportamento real do app
+    depois de S-01, S-02 e S-14.
+  - **O que fazer:** revisar `docs/privacidade.html` e cobrir:
+    - backup do Android (conforme decisão do S-01);
+    - exclusão de conta e o que é apagado;
+    - exportação manual de backup/CSV e o fato de o arquivo conter dados
+      pessoais;
+    - canal de contato e prazo de resposta.
+  - **Pronto quando:** página publicada no GitHub Pages coerente com o
+    app e com o formulário da Play.
+
+- [ ] **S-05 · Preencher "Segurança dos dados" no Play Console** · `P0` · `S`
+  - **Por quê:** é obrigatório para publicar e respostas erradas causam
+    rejeição.
+  - **O que fazer:** declarar que os dados ficam no dispositivo e não são
+    compartilhados (provavelmente "nenhum dado coletado", já que
+    "coleta" na Play significa transmissão para fora do aparelho);
+    responder as perguntas de exclusão de dados; informar a URL da
+    política; declarar criptografia em trânsito apenas se houver.
+  - **Pronto quando:** formulário salvo e aprovado no Console.
+
+- [ ] **S-06 · Definir o enquadramento da exclusão de conta** · `P0` · `S`/`M`
+  - **Por quê:** a Play exige exclusão no app **e** um link web quando o
+    app permite criar "app account". O FAQ oficial isenta contas criadas
+    e operadas **offline**, que é o caso do LiftRank — mas o revisor pode
+    não entender a nuance.
+  - **O que fazer:** escolher uma das opções e registrar a decisão:
+    - (a) documentar a isenção no Console; ou
+    - (b) publicar `docs/excluir-conta.html` com instruções e e-mail de
+      contato, e informar essa URL no formulário.
+  - **Pronto quando:** decisão registrada e, se aplicável, link no ar e
+    preenchido no Console.
+
+------------------------------------------------------------------------
+
+## P1 — Antes do lançamento público
+
+- [ ] **S-07 · Migrar o hash de senha para um KDF lento** · `P1` · `M`
+  - **Por quê:** SHA-256 é rápido por design. Se o banco vazar, senhas
+    são quebradas em escala. O código já versiona o algoritmo
+    (`password_algo`) e `verifyPassword` respeita o valor gravado, então
+    a migração pode ser transparente no login.
+  - **O que fazer:** adicionar PBKDF2 ou scrypt (por exemplo
+    `@noble/hashes`), criar `PASSWORD_ALGO = 'pbkdf2-sha256-v2'`,
+    recalcular o hash no login quando `algo` for antigo e manter
+    compatibilidade com contas existentes.
+  - **Pronto quando:** novas senhas usam o KDF; contas antigas migram no
+    login; testes de hash/verificação passam.
+
+- [ ] **S-08 · Publicar Termos de Uso** · `P1` · `S`
+  - **Por quê:** define regras, limites de responsabilidade e deixa claro
+    que XP/nível são gamificação, não medida clínica.
+  - **O que fazer:** criar `docs/termos.html` no mesmo modelo da política
+    e adicionar link na tela Sobre.
+  - **Pronto quando:** página no ar e acessível no app.
+
+- [ ] **S-09 · Endurecer a política de senha** · `P1` · `S`
+  - **Por quê:** o cadastro aceita qualquer senha não vazia e o reset
+    exige apenas 6 caracteres.
+  - **O que fazer:** mínimo de 8 caracteres nos três fluxos (cadastro,
+    alteração, reset), bloqueio de senhas óbvias e mensagem de erro
+    clara.
+  - **Pronto quando:** validação centralizada e coberta por teste.
+
+- [ ] **S-10 · Testes de exclusão de conta** · `P1` · `S`
+  - **O que fazer:** teste garantindo que apagar o usuário remove
+    `plan`, `sessions`, `sets` e `cardio` (cascata), limpa a sessão e não
+    afeta outro usuário.
+  - **Pronto quando:** teste passa em `npx jest --ci`.
+
+- [ ] **S-11 · Testes de isolamento entre contas** · `P1` · `S`
+  - **O que fazer:** dois usuários no mesmo banco; verificar que consultas
+    de plano, sessões, séries, cardio e estatísticas não vazam dados
+    entre eles; conferir o comportamento do usuário padrão.
+  - **Pronto quando:** teste passa e cobre leitura e escrita.
+
+- [ ] **S-12 · Auditoria de dependências** · `P1` · `S`
+  - **O que fazer:** rodar `npx expo-doctor` e `npm audit`; atualizar o
+    que for compatível com o SDK 58 e remover pacotes sem uso.
+  - **Pronto quando:** sem alertas críticos e `expo-doctor` limpo.
+
+- [ ] **S-13 · Revisar logs** · `P1` · `S`
+  - **O que fazer:** garantir que `console.warn`/`console.error` não
+    imprimem e-mail, senha, hash ou conteúdo de treino; manter logs
+    apenas em `__DEV__`.
+  - **Pronto quando:** revisão concluída e registrada.
+
+- [ ] **S-14 · Revisar a exportação de backup** · `P1` · `S`
+  - **Por quê:** `exportDatabaseBackup` inclui nome e e-mail em JSON
+    (sem hash). É iniciativa do usuário, mas o arquivo contém dados
+    pessoais.
+  - **O que fazer:** aviso na tela antes de exportar, nome de arquivo
+    claro e menção na política.
+  - **Pronto quando:** aviso exibido e política atualizada (S-04).
+
+------------------------------------------------------------------------
+
+## P2 — Primeiras atualizações
+
+- [ ] **S-15 · Atraso progressivo após tentativas de login falhas** · `P2` · `S`
+  - **Por quê:** valor limitado offline (o ataque real seria no arquivo
+    do banco), mas protege contra curiosidade em aparelho compartilhado.
+  - **O que fazer:** contador em memória/`kv-store` com atraso crescente
+    após 5 erros; sem bloquear permanentemente.
+  - **Pronto quando:** atraso aplicado e testado.
+
+- [ ] **S-16 · Expiração de sessão ou bloqueio biométrico** · `P2` · `M`
+  - **Por quê:** hoje o app reabre logado para sempre. Não há token, mas
+    há dados pessoais na tela.
+  - **O que fazer:** escolher uma abordagem — exigir login após N dias
+    sem uso ou oferecer bloqueio com biometria/PIN
+    (`expo-local-authentication`), opcional nas configurações.
+  - **Pronto quando:** comportamento definido, implementado e testado.
+
+- [ ] **S-17 · Mapa de dados LGPD formal** · `P2` · `M`
+  - **O que fazer:** inventário por categoria (conta, treino,
+    gamificação), finalidade, base legal, retenção e onde fica.
+  - **Pronto quando:** documento interno aprovado.
+
+- [ ] **S-18 · Definir retenção e descarte** · `P2` · `S`
+  - **O que fazer:** prazos por categoria, o que a exclusão de conta
+    apaga e o que a desinstalação elimina.
+  - **Pronto quando:** regra escrita e refletida na política.
+
+- [ ] **S-19 · Procedimento de resposta a incidentes** · `P2` · `S`
+  - **O que fazer:** documento curto com identificação, contenção,
+    avaliação, correção e comunicação à ANPD quando aplicável.
+  - **Pronto quando:** documento acessível ao mantenedor.
+
+- [ ] **S-20 · Migrar a sessão para `expo-secure-store`** · `P2` · `S` (condicional)
+  - **Por quê:** hoje a sessão guarda apenas id/nome/e-mail, sem token.
+    Só faz sentido se surgir credencial sensível.
+  - **Pronto quando:** decisão registrada; se implementado, restauração
+    de sessão testada.
+
+- [ ] **S-21 · Remover a coluna legada `password`** · `P2` · `S`
+  - **O que fazer:** migração v6 removendo a coluna, após confirmar que
+    não há mais contas no formato antigo.
+  - **Pronto quando:** migração aplicada e testes de login passando.
+
+- [ ] **S-22 · Avaliar criptografia do SQLite (SQLCipher)** · `P2` · `L`
+  - **Por quê:** o Android já criptografa o armazenamento (FBE) quando o
+    aparelho está bloqueado. SQLCipher exigiria build nativo e chave.
+  - **O que fazer:** avaliar custo/benefício e registrar a decisão.
+  - **Pronto quando:** decisão documentada (provável "não fazer agora").
+
+------------------------------------------------------------------------
+
+## P3 — Futuro/condicional
+
+- [ ] **S-23 · Backend e sincronização (Supabase + RLS)** · `P3` · `L`
+  - **Quando:** só se houver conta entre aparelhos ou sincronização.
+  - **O que fazer:** migrar dados, adotar autenticação gerenciada,
+    habilitar RLS em todas as tabelas expostas e mover operações
+    privilegiadas para o servidor.
+  - **Pronto quando:** isolamento entre contas testado com duas contas.
+
+- [ ] **S-24 · Pagamentos com validação no servidor** · `P3` · `L`
+  - **Quando:** o modelo comercial estiver definido.
+  - **O que fazer:** checkout no provedor, webhooks assinados,
+    idempotência, estado da assinatura só no servidor e cancelamento.
+  - **Pronto quando:** fluxo completo testado, incluindo falhas.
+
+- [ ] **S-25 · IA via backend** · `P3` · `L`
+  - **Quando:** a funcionalidade existir.
+  - **O que fazer:** chamadas apenas pelo backend, sem chave no app;
+    minimizar dados, limitar custo e documentar o uso.
+  - **Pronto quando:** nenhuma chave privada no bundle e limites ativos.
+
+- [ ] **S-26 · Monitoramento e backups automáticos** · `P3` · `L`
+  - **Quando:** houver backend/servidor.
+  - **O que fazer:** alertas, logs estruturados, backup periódico com
+    teste de restauração.
+  - **Pronto quando:** restauração testada de ponta a ponta.
+
+- [ ] **S-27 · MFA e privilégios administrativos** · `P3` · `L`
+  - **Quando:** existir painel administrativo.
+  - **O que fazer:** acesso mínimo, MFA e registro de ações.
+  - **Pronto quando:** painel auditável.
+
+------------------------------------------------------------------------
+
+## Fora de escopo por enquanto
+
+Itens do plano que **não** se aplicam ao app atual. Não criar tarefa
+enquanto a arquitetura não mudar:
+
+| Item | Motivo |
+|---|---|
+| Rate limiting de API | Não existe API. |
+| CORS, CSP, CSRF | Não há servidor web nem cookies de sessão. |
+| RLS | Não há Supabase/PostgreSQL. |
+| Criptografia em trânsito | Não há tráfego de dados do app. |
+| Backup automático do servidor | Não há servidor; a exportação manual cobre. |
+| Contratos com operadores | Único serviço externo é o GitHub Pages (estático). |
+| Verificação de e-mail | Exigiria backend ou provedor de e-mail. |
+| Logs de produção e alertas | Não há infraestrutura para monitorar. |
+
+------------------------------------------------------------------------
+
+## Rastreabilidade com `IDEIAS_seguranca.md`
+
+| Elementos do plano | Itens deste backlog |
+|---|---|
+| #1 Autenticação segura | S-03, S-07, S-09, S-15, S-16 |
+| #2 Controle de acesso | S-02, S-11 |
+| #3 Criptografia / #4 HTTPS | S-22 (avaliação) |
+| #5 Hashing de senhas | S-07 |
+| #6 SQL Injection | Já resolvido (consultas parametrizadas) |
+| #8 Rate limiting | S-15 |
+| #10 Dependências | S-12 |
+| #11 Política de Privacidade | S-04 |
+| #17 Direitos dos titulares | S-02, S-06 |
+| #18 Exclusão de dados | S-02 |
+| #19 Retenção | S-18 |
+| #21 Termos de Uso | S-08 |
+| #31 Backups | S-01, S-14 |
+| #32 Logs | S-13 |
+| #34–#35 Incidentes | S-19 |
+| #36 Testes de segurança | S-10, S-11 |
+| #39 Vulnerabilidades | S-12 |
+| Pagamentos / IA / Supabase | S-23, S-24, S-25 |
+
+------------------------------------------------------------------------
+
+## Ordem de execução sugerida
+
+1. **Fechar o risco de dados na nuvem:** S-01 ✅ → S-04.
+2. **Fechar os fluxos de conta:** S-02 → S-03 → S-06.
+3. **Preparar a loja:** S-05.
+4. **Endurecer:** S-07 → S-09 → S-10 → S-11 → S-12 → S-13 → S-14.
+5. **Publicar:** S-08 (Termos) pode entrar junto com o primeiro release.
+6. **Depois do lançamento:** P2 e P3 conforme prioridade de produto.
+
+## Como atualizar este backlog
+
+1. Ao concluir um item, troque `[ ]` por `[x]` e o status no índice
+   para ✅, citando o commit.
+2. Atualize a tabela de **Progresso**.
+3. Atualize o **Próximo a fazer**.
+4. Registre a etapa no `HISTORICO.md`.
+
+## Definição de pronto (geral)
+
+Uma tarefa só fecha quando:
+
+- o comportamento foi implementado e testado no aparelho;
+- `npx tsc --noEmit`, `npx expo lint` e `npx jest --ci` passam;
+- a Política de Privacidade e o formulário da Play continuam coerentes;
+- a decisão foi registrada no `HISTORICO.md` (quando for etapa
+  relevante).
+
+## Registro de mudanças
+
+| Data | Mudança |
+|---|---|
+| 16/12/2026 | Criação do backlog com 27 itens (P0–P3). |
+| 16/12/2026 | Índice completo com status, progresso e "próximo a fazer"; S-01 marcado como feito (`8fc85f6`). |
