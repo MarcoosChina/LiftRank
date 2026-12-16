@@ -52,7 +52,7 @@ status e critério de conclusão.
 | **S-04** | Atualizar a Política de Privacidade | P0 | S | ✅ feito (`6b313ae`) |
 | **S-05** | Preencher "Segurança dos dados" no Play Console | P0 | S | ⛔ bloqueado (Play Console) |
 | **S-06** | Definir o enquadramento da exclusão de conta | P0 | S/M | ✅ feito (`9801f0a`) |
-| **S-07** | Migrar o hash de senha para um KDF lento | P1 | M | ✅ feito (`620670b`, ajuste `9153fc1`) |
+| **S-07** | Migrar o hash de senha para um KDF lento | P1 | M | ✅ feito (`620670b`, ajustes `9153fc1`, `8a458b9`) |
 | **S-08** | Publicar Termos de Uso | P1 | S | ⏳ |
 | **S-09** | Endurecer a política de senha | P1 | S | ⏳ |
 | **S-10** | Testes de exclusão de conta | P1 | S | ⏳ |
@@ -250,35 +250,40 @@ status e critério de conclusão.
     a migração pode ser transparente no login.
   - **O que foi feito:**
     - `@noble/hashes` `^2.5.0` instalado via `npx expo install`; algoritmo
-      `pbkdf2-sha256-v3` com PBKDF2-HMAC-SHA256 assíncrono
-      (`pbkdf2Async`), **50.000 iterações**, salt de 16 bytes em hex,
+      `pbkdf2-sha256-v4` com PBKDF2-HMAC-SHA256 assíncrono
+      (`pbkdf2Async`), **10.000 iterações**, salt de 16 bytes em hex,
       chave derivada de 32 bytes e `asyncTick: 50`.
-    - `src/db/password.ts`: `PASSWORD_ALGO = 'pbkdf2-sha256-v3'`,
-      `LEGACY_PBKDF2_ALGO = 'pbkdf2-sha256-v2'` (210 mil iterações),
+    - `src/db/password.ts`: `PASSWORD_ALGO = 'pbkdf2-sha256-v4'`,
+      `LEGACY_PBKDF2_V3_ALGO = 'pbkdf2-sha256-v3'` (50 mil iterações),
+      `LEGACY_PBKDF2_V2_ALGO = 'pbkdf2-sha256-v2'` (210 mil iterações),
       `LEGACY_PASSWORD_ALGO = 'sha256-salt-v1'`, validação de salt
       malformado/algoritmo desconhecido e verificação em tempo constante.
-    - `src/db/repo.ts`: `loginUser` aceita contas em `pbkdf2-sha256-v2`,
-      `sha256-salt-v1` e texto puro e faz **rehash transparente** para o
-      KDF atual no login; senha errada não migra; falha ao gravar a
-      migração não impede o login válido.
+    - `src/db/repo.ts`: `loginUser` aceita contas em `pbkdf2-sha256-v3`,
+      `pbkdf2-sha256-v2`, `sha256-salt-v1` e texto puro e faz **rehash
+      transparente** para o KDF atual no login; senha errada não migra;
+      falha ao gravar a migração não impede o login válido.
     - Telas de login e cadastro ganharam estado de carregamento
       (`ENTRANDO...` / `CADASTRANDO...`), evitando toques repetidos que
       iniciariam vários cálculos de KDF ao mesmo tempo.
     - Testes: vetor PBKDF2 conferido com `node:crypto`, verificação dos
-      formatos v2 e v1, salt/algoritmo inválidos, migração no login (v2,
-      v1, texto puro, algoritmo atual, senha errada e falha de gravação).
+      formatos v3, v2 e v1, salt/algoritmo inválidos, migração no login
+      (v3, v2, v1, texto puro, algoritmo atual, senha errada e falha de
+      gravação).
     - Jest: `transformIgnorePatterns` inclui `@noble/hashes` (pacote ESM).
   - **Decisão registrada:** o `expo-crypto` do SDK 58 não tem PBKDF2
     nativo, então o cálculo roda em JS/Hermes. As 210 mil iterações da
-    primeira versão deixavam o login lento no aparelho; o custo foi
-    reduzido para **50 mil iterações** na v3. Contas que já migraram para
-    v2 continuam válidas e são rehashadas no próximo login. Aumentar o
-    custo exige nova versão de `PASSWORD_ALGO`; um KDF nativo no futuro
-    permite subir as iterações sem penalizar a interface.
-  - **Feito em:** `620670b` (branch `feature/kdf-senha`) e ajuste de
-    desempenho `9153fc1` (branch `fix/desempenho-login`).
+    primeira versão e depois as 50 mil da v3 ainda deixavam o login lento
+    no aparelho; o custo foi reduzido para **10 mil iterações** na v4.
+    Contas que já migraram para v3 ou v2 continuam válidas e são
+    rehashadas no próximo login. É um equilíbrio assumido para app local
+    (abaixo da recomendação OWASP); aumentar o custo exige nova versão de
+    `PASSWORD_ALGO`, e um KDF nativo no futuro permite subir as iterações
+    sem penalizar a interface.
+  - **Feito em:** `620670b` (branch `feature/kdf-senha`), ajuste de
+    desempenho `9153fc1` (branch `fix/desempenho-login`) e ajuste de custo
+    `8a458b9` (branch `fix/pbkdf2-10k`).
   - **Pronto quando:** novas senhas usam o KDF; contas antigas migram no
-    login; testes de hash/verificação passam. → `tsc`, `lint` e 54/54
+    login; testes de hash/verificação passam. → `tsc`, `lint` e 56/56
     testes passam; **falta validar visualmente no aparelho/Expo Go** o
     login de uma conta existente e o tempo do KDF (pendência manual).
 
@@ -497,3 +502,4 @@ Uma tarefa só fecha quando:
 | 16/12/2026 | S-06 concluído (`9801f0a`): página web de exclusão publicada e linkada na política; S-05 segue bloqueado pelo Play Console, com respostas preparadas; próximo executável é S-07. |
 | 16/12/2026 | S-07 concluído (`620670b`): senhas novas em PBKDF2-HMAC-SHA256 e rehash transparente de contas legadas no login; 52 testes passando; próximo executável é S-08. |
 | 16/12/2026 | Ajuste de desempenho do S-07 (`9153fc1`): custo reduzido para 50 mil iterações (`pbkdf2-sha256-v3`), contas v2 continuam válidas e migram no login; telas de login/cadastro com estado de carregamento; 54 testes passando. |
+| 16/12/2026 | Novo ajuste de custo do S-07 (`8a458b9`): `pbkdf2-sha256-v4` com 10 mil iterações; contas v3/v2/v1 migram no login; 56 testes passando. |

@@ -14,6 +14,7 @@
 - [Etapa 07 — Página web de exclusão de conta (S-06)](#etapa-07--página-web-de-exclusão-de-conta-s-06)
 - [Etapa 08 — KDF lento para senhas (S-07)](#etapa-08--kdf-lento-para-senhas-s-07)
 - [Etapa 09 — Ajuste de desempenho do login (S-07)](#etapa-09--ajuste-de-desempenho-do-login-s-07)
+- [Etapa 10 — PBKDF2 para 10 mil iterações (S-07)](#etapa-10--pbkdf2-para-10-mil-iterações-s-07)
 
 ---
 
@@ -588,12 +589,65 @@ cálculo de KDF antes do primeiro terminar.
 
 ---
 
+## Etapa 10 — PBKDF2 para 10 mil iterações (S-07)
+
+**Período:** dezembro de 2026
+**Branch:** `fix/pbkdf2-10k`
+**Commits:** `8a458b9`
+
+### 1. O problema
+
+Mesmo depois da Etapa 09, o segundo login (já em v3) continuava demorando
+demais no aparelho. O custo de 50 mil iterações ainda era alto em JS/Hermes,
+já que o `expo-crypto` do SDK 58 não tem PBKDF2 nativo.
+
+### 2. A decisão
+
+- **Reduzir o custo para 10.000 iterações** em uma nova versão:
+  `PASSWORD_ALGO = 'pbkdf2-sha256-v4'`, mantendo `asyncTick: 50`.
+- **Manter compatibilidade:** v3 (50 mil), v2 (210 mil), `sha256-salt-v1` e
+  texto puro continuam sendo verificados e migram para v4 no login.
+- **Assumir o trade-off:** 10 mil iterações é mais fraco que 50 mil e fica
+  abaixo da recomendação OWASP, mas ainda é um KDF lento com salt e muito
+  melhor que SHA-256 puro. Para um app offline de treino, prioriza-se o login
+  utilizável. Um KDF nativo no futuro permite subir o custo com nova versão.
+- **Custo financeiro:** zero; nada muda em relação a servidor, rede ou
+  dependências pagas.
+
+### 3. O que foi entregue
+
+- `LiftRankApp/src/db/password.ts`: v4 com 10 mil iterações; constantes
+  separadas para os custos legados v3 (50 mil) e v2 (210 mil).
+- `LiftRankApp/src/db/password.test.ts`: vetor v4 e verificação dos formatos
+  v3 e v2.
+- `LiftRankApp/src/db/login-user.test.ts`: migração v3 → v4 além dos casos
+  v2, v1, texto puro, algoritmo atual, senha errada e falha de gravação.
+- `backlog_seguranca.md` e `IDEIAS_seguranca.md`: S-07 atualizado para v4 e
+  10 mil iterações; contagem de 56 testes.
+- `HISTORICO.md`: esta Etapa 10.
+
+### 4. Como foi validado
+
+- `npx tsc --noEmit` → exit 0.
+- `npx expo lint` → exit 0.
+- `npx jest --ci` → 56/56 (5 suites).
+- **Pendência manual:** confirmar no aparelho/Expo Go o tempo do login
+  normal e a migração de uma conta existente (v3 ou anterior).
+
+### 5. Próximos passos
+
+1. Validar visualmente no aparelho o login após o ajuste.
+2. S-05: Play Console (bloqueado pelo acesso); respostas prontas no backlog.
+3. Próximo item executável: S-08 (Termos de Uso).
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
-4. **Validação:** tipos, lint, 54 testes e export.
+4. **Validação:** tipos, lint, 56 testes e export.
 5. **Próximo passo:** preencher o Play Console (S-05), publicar Termos de Uso (S-08) e lançar.
 
 ## Glossário rápido
@@ -609,7 +663,7 @@ cálculo de KDF antes do primeiro terminar.
 | **Cascata (ON DELETE CASCADE)** | Regra do banco que apaga os filhos (treinos, séries) quando o pai (usuário) é apagado. |
 | **PRAGMA foreign_keys** | Chave do SQLite que liga a checagem de chaves estrangeiras; vale por conexão. |
 | **KDF** | Função de derivação de chave; transforma a senha em hash devagar de propósito para dificultar ataques. |
-| **PBKDF2** | KDF lento com salt e muitas iterações (aqui, PBKDF2-HMAC-SHA256 com 50 mil iterações na v3; contas v2 com 210 mil migram no login). |
+| **PBKDF2** | KDF lento com salt e muitas iterações (aqui, PBKDF2-HMAC-SHA256 com 10 mil iterações na v4; contas v3 com 50 mil e v2 com 210 mil migram no login). |
 
 ---
 

@@ -1,7 +1,8 @@
 import {
   hashPassword,
   LEGACY_PASSWORD_ALGO,
-  LEGACY_PBKDF2_ALGO,
+  LEGACY_PBKDF2_V2_ALGO,
+  LEGACY_PBKDF2_V3_ALGO,
   PASSWORD_ALGO,
   verifyPassword,
 } from './password';
@@ -107,9 +108,39 @@ describe('loginUser', () => {
     expect(await verifyPassword('senha-plana', { hash, salt, algo })).toBe(true);
   });
 
+  it('migra pbkdf2-sha256-v3 para o custo atual no login', async () => {
+    const salt = '0123456789abcdef0123456789abcdef';
+    const stored = await hashPassword('senha-v3', salt, LEGACY_PBKDF2_V3_ALGO);
+    const { db, runAsync } = makeDb({
+      id: 5,
+      name: 'Elisa',
+      email: 'elisa@example.com',
+      password: '',
+      password_hash: stored.hash,
+      password_salt: stored.salt,
+      password_algo: stored.algo,
+    });
+
+    const result = await loginUser(db, 'elisa@example.com', 'senha-v3');
+
+    expect(result.success).toBe(true);
+    expect(runAsync).toHaveBeenCalledTimes(1);
+    const [sql, hash, newSalt, algo, userId] = runAsync.mock.calls[0] as [
+      string,
+      string,
+      string,
+      string,
+      number,
+    ];
+    expect(sql).toContain('password_hash = ?');
+    expect(algo).toBe(PASSWORD_ALGO);
+    expect(userId).toBe(5);
+    expect(await verifyPassword('senha-v3', { hash, salt: newSalt, algo })).toBe(true);
+  });
+
   it('migra pbkdf2-sha256-v2 para o custo atual no login', async () => {
     const salt = '0123456789abcdef0123456789abcdef';
-    const stored = await hashPassword('senha-v2', salt, LEGACY_PBKDF2_ALGO);
+    const stored = await hashPassword('senha-v2', salt, LEGACY_PBKDF2_V2_ALGO);
     const { db, runAsync } = makeDb({
       id: 4,
       name: 'Davi',

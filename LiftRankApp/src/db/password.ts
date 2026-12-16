@@ -11,13 +11,16 @@ import {
  * Versionamento do algoritmo de hash. Novos formatos devem usar um novo
  * identificador para permitir rehash transparente no login.
  */
-export const PASSWORD_ALGO = 'pbkdf2-sha256-v3';
+export const PASSWORD_ALGO = 'pbkdf2-sha256-v4';
 
 /** Formato antigo (SHA-256 rápido), mantido só para validar e migrar contas. */
 export const LEGACY_PASSWORD_ALGO = 'sha256-salt-v1';
 
-/** PBKDF2 da primeira versão (210 mil iterações), mantido para verificar contas. */
-export const LEGACY_PBKDF2_ALGO = 'pbkdf2-sha256-v2';
+/** PBKDF2 da versão v3 (50 mil iterações), mantido para verificar contas. */
+export const LEGACY_PBKDF2_V3_ALGO = 'pbkdf2-sha256-v3';
+
+/** PBKDF2 da versão v2 (210 mil iterações), mantido para verificar contas. */
+export const LEGACY_PBKDF2_V2_ALGO = 'pbkdf2-sha256-v2';
 
 /** 16 bytes de salt aleatório (32 caracteres em hex). */
 export const SALT_BYTES = 16;
@@ -27,14 +30,15 @@ export const HASH_BYTES = 32;
 
 /**
  * Custo do PBKDF2-HMAC-SHA256. O `expo-crypto` do SDK 58 não oferece PBKDF2
- * nativo, então o cálculo roda em JS/Hermes: 50 mil iterações equilibram
+ * nativo, então o cálculo roda em JS/Hermes: 10 mil iterações equilibram
  * segurança e tempo de login no aparelho. Aumentar o custo exige uma nova
  * versão de `PASSWORD_ALGO` para que o rehash aconteça no próximo login.
  */
-export const PBKDF2_ITERATIONS = 50_000;
+export const PBKDF2_ITERATIONS = 10_000;
 
-/** Custo da versão v2, necessário para validar contas que já migraram. */
-export const LEGACY_PBKDF2_ITERATIONS = 210_000;
+/** Custos antigos, necessários para validar contas que já migraram. */
+export const LEGACY_PBKDF2_V3_ITERATIONS = 50_000;
+export const LEGACY_PBKDF2_V2_ITERATIONS = 210_000;
 
 /** Tempo máximo de trabalho síncrono antes de devolver o controle à interface. */
 export const PBKDF2_ASYNC_TICK = 50;
@@ -102,8 +106,11 @@ async function computeHash(
   if (algo === PASSWORD_ALGO) {
     return pbkdf2Digest(password, salt, PBKDF2_ITERATIONS);
   }
-  if (algo === LEGACY_PBKDF2_ALGO) {
-    return pbkdf2Digest(password, salt, LEGACY_PBKDF2_ITERATIONS);
+  if (algo === LEGACY_PBKDF2_V3_ALGO) {
+    return pbkdf2Digest(password, salt, LEGACY_PBKDF2_V3_ITERATIONS);
+  }
+  if (algo === LEGACY_PBKDF2_V2_ALGO) {
+    return pbkdf2Digest(password, salt, LEGACY_PBKDF2_V2_ITERATIONS);
   }
   if (algo === LEGACY_PASSWORD_ALGO) {
     return legacyDigest(salt, password);
