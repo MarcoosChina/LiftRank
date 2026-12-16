@@ -81,14 +81,15 @@
 
       <p>
         O LiftRank é um aplicativo de diário de treinos. Esta política explica quais dados o
-        aplicativo usa, onde eles ficam armazenados e o que o desenvolvedor faz (e não faz) com
-        eles.
+        aplicativo usa, onde eles ficam armazenados, como você pode exportá-los ou excluí-los e o
+        que o desenvolvedor faz (e não faz) com eles.
       </p>
 
       <div class="callout">
         <strong>Resumo:</strong> seus dados ficam apenas no seu aparelho. O LiftRank não envia
-        treinos, conta ou qualquer outra informação para servidores, não usa anúncios e não usa
-        ferramentas de análise (analytics).
+        treinos, conta ou qualquer outra informação para servidores, não usa anúncios, não usa
+        ferramentas de análise (analytics) e o backup automático do Android está desativado para o
+        aplicativo. O desenvolvedor não recebe nem armazena seus dados de treino ou de conta.
       </div>
 
       <h2>1. Dados que o aplicativo usa</h2>
@@ -111,6 +112,11 @@
           funcionamento do app.
         </li>
       </ul>
+      <p>
+        Esses dados são usados apenas para fazer o aplicativo funcionar no seu aparelho: mostrar
+        seu treino do dia, calcular estatísticas, manter seu histórico e permitir que você acesse
+        sua conta local.
+      </p>
 
       <h2>2. O que o aplicativo não faz</h2>
       <ul>
@@ -118,49 +124,174 @@
         <li>Não usa anúncios, rastreadores ou ferramentas de analytics.</li>
         <li>Não vende, aluga ou compartilha dados pessoais.</li>
         <li>Não acessa localização, câmera, microfone, contatos ou fotos.</li>
+        <li>
+          Não mantém backup remoto nem sincronização entre aparelhos. A única forma de levar seus
+          dados para outro lugar é pela exportação manual descrita na seção 4.
+        </li>
       </ul>
 
-      <h2>3. Feedback por e-mail</h2>
+      <h2>3. Armazenamento local e backup do Android</h2>
       <p>
-        Ao tocar em <strong>Enviar feedback</strong>, o aplicativo abre o app de e-mail instalado no
-        seu aparelho com o endereço de suporte e a versão do LiftRank já preenchidos. Nada é enviado
-        automaticamente: você revisa o conteúdo e decide se quer enviar. A mensagem é tratada apenas
-        para responder ao seu contato.
+        Os dados ficam no armazenamento privado do aplicativo, em um banco SQLite local. O arquivo
+        do banco não é criptografado separadamente pelo LiftRank; a proteção física depende de
+        você manter o aparelho bloqueado, atualizado e com os recursos de segurança do Android
+        ativados.
+      </p>
+      <p>
+        O backup automático do sistema Android está desativado para o LiftRank
+        (<code>android.allowBackup: false</code>). Com isso, o aplicativo não envia seus dados para
+        o backup em nuvem do sistema, e não há cópia em nuvem mantida pelo desenvolvedor. Limpar
+        os dados do aplicativo nas configurações do Android ou desinstalar o LiftRank remove os
+        dados locais do aparelho.
       </p>
 
-      <h2>4. Armazenamento, senha e exclusão</h2>
+      <h2>4. Exportação manual de backup e CSV</h2>
       <p>
-        Os dados ficam no armazenamento local do aplicativo. Você pode apagar treinos e sessões
-        pelas próprias telas do LiftRank e excluir sua conta pelo menu do app (Excluir conta),
-        com confirmação. A exclusão remove a conta, o plano, os treinos e o histórico de cardio
-        daquele usuário neste aparelho. Desinstalar o aplicativo remove todos os dados locais.
-        Como não há backup em nuvem, a exclusão é definitiva.
+        Na tela <strong>Stats</strong>, você pode gerar dois arquivos manualmente:
+      </p>
+      <ul>
+        <li>
+          <strong>Backup (JSON):</strong> inclui o catálogo de exercícios, o plano semanal, as
+          sessões, as séries, o cardio e os dados da conta (identificador local, nome, e-mail e data
+          de criação).
+        </li>
+        <li>
+          <strong>Histórico (CSV):</strong> inclui data, exercício, tipo, peso, repetições e duração
+          do cardio do seu histórico de treinos.
+        </li>
+      </ul>
+      <p>
+        A exportação é gerada no próprio aparelho e entregue ao seletor de compartilhamento do
+        Android. O LiftRank não envia o arquivo automaticamente para o desenvolvedor nem para
+        servidores próprios: você escolhe o aplicativo ou destino (arquivos, e-mail, nuvem etc.).
+        Depois de compartilhado ou salvo, o arquivo fica fora do controle do LiftRank e passa a
+        seguir as regras do destino escolhido.
+      </p>
+      <div class="callout">
+        <strong>Atenção:</strong> esses arquivos contêm dados pessoais, incluindo nome, e-mail e
+        histórico de treinos. Guarde-os em local seguro, não os compartilhe publicamente e apague
+        cópias que não quiser mais manter.
+      </div>
+
+      <h2>5. Feedback, suporte e contato</h2>
+      <p>
+        Ao tocar em <strong>Enviar feedback</strong> ou <strong>Falar com o suporte</strong>, o
+        aplicativo abre o app de e-mail instalado no seu aparelho com o endereço de suporte, o
+        assunto e a versão do LiftRank já preenchidos. Nada é enviado automaticamente: você revisa
+        o conteúdo e decide se quer enviar. Evite incluir dados sensíveis que não sejam necessários
+        para o atendimento.
       </p>
       <p>
-        A senha só pode ser alterada dentro do app, autenticado, em Alterar senha, informando a
-        senha atual. O LiftRank não envia e-mails e não oferece recuperação de senha por e-mail.
-        Se você esquecer a senha, fale com o suporte; como os dados são apenas locais, a única
-        forma de recomeçar no aparelho é limpar os dados do aplicativo ou desinstalá-lo, o que
-        apaga todas as contas e treinos deste aparelho.
+        A mensagem sai pelo seu provedor de e-mail e chega à caixa de entrada do suporte
+        (<a href="mailto:contato.liftrank@gmail.com">contato.liftrank@gmail.com</a>). Ela é usada
+        apenas para responder ao seu contato, atender solicitações de suporte ou exercer direitos
+        de privacidade, e não é compartilhada para fins comerciais.
+      </p>
+      <p>
+        <strong>Prazo de resposta:</strong> mensagens de suporte e privacidade são respondidas em
+        até 5 dias úteis. Solicitações formais de direitos previstos na LGPD seguem os prazos
+        legais aplicáveis (em regra, até 15 dias para confirmação de existência ou acesso aos
+        dados, podendo ser prorrogados mediante justificativa).
+      </p>
+      <p>
+        Esta página da política é hospedada pelo GitHub Pages; o acesso à página segue as políticas
+        do GitHub.
       </p>
 
-      <h2>5. Crianças</h2>
+      <h2>6. Senha, alteração e recuperação</h2>
+      <p>
+        A senha é armazenada apenas como hash com salt. Ela só pode ser alterada dentro do app,
+        autenticado, em <strong>Alterar senha</strong>, informando a senha atual antes de definir a
+        nova.
+      </p>
+      <p>
+        O LiftRank não envia e-mails nem códigos e, por isso, não oferece recuperação de senha por
+        e-mail. Se você esquecer a senha, fale com o suporte; como os dados são apenas locais, a
+        única forma de recomeçar no aparelho é limpar os dados do aplicativo nas configurações do
+        Android ou desinstalá-lo e instalá-lo de novo. Isso apaga todas as contas e todos os
+        treinos deste aparelho, de forma definitiva.
+      </p>
+
+      <h2>7. Exclusão de conta e dos dados</h2>
+      <p>
+        Com a conta logada, você pode usar <strong>Excluir conta</strong> no menu do aplicativo. A
+        ação pede duas confirmações e avisa que a perda é definitiva. Ao confirmar, são apagados
+        neste aparelho:
+      </p>
+      <ul>
+        <li>o cadastro da conta (nome, e-mail e hash da senha);</li>
+        <li>o plano semanal, as sessões de treino, as séries, as cargas, as repetições e o cardio;</li>
+        <li>a sessão ativa, com retorno ao login.</li>
+      </ul>
+      <p>
+        O catálogo de exercícios do aplicativo permanece, e outras contas cadastradas no mesmo
+        aparelho não são afetadas. Você também pode apagar treinos e sessões pelas próprias telas
+        do LiftRank. Desinstalar o aplicativo ou limpar seus dados remove todas as contas e todos
+        os dados locais do LiftRank naquele aparelho. Como não há backup em nuvem, a exclusão é
+        definitiva.
+      </p>
+
+      <h2>8. Retenção de dados</h2>
+      <ul>
+        <li>
+          <strong>Conta e treinos:</strong> permanecem no aparelho até que você exclua a conta,
+          apague os registros, limpe os dados do aplicativo ou desinstale o LiftRank. Não há cópia
+          no servidor do desenvolvedor.
+        </li>
+        <li>
+          <strong>Arquivos exportados (JSON/CSV):</strong> são gerados sob seu controle e não são
+          mantidos pelo LiftRank. Você decide onde salvar, por quanto tempo guardar e quando
+          apagar.
+        </li>
+        <li>
+          <strong>Mensagens de e-mail:</strong> são mantidas pelo tempo necessário para responder à
+          sua solicitação e cumprir obrigações legais; depois disso, são excluídas, salvo se houver
+          dever legal de conservação.
+        </li>
+      </ul>
+
+      <h2>9. Direitos previstos na LGPD</h2>
+      <p>
+        Nos termos da Lei Geral de Proteção de Dados (LGPD), você pode solicitar confirmação da
+        existência de tratamento, acesso, correção, portabilidade, anonimização, bloqueio ou
+        eliminação de dados, informação sobre compartilhamentos e revogação de consentimento,
+        quando aplicável. Como o LiftRank é local, o desenvolvedor não tem acesso remoto aos dados
+        do seu aparelho; por isso, a maior parte desses direitos é exercida diretamente no app:
+      </p>
+      <ul>
+        <li>consultar e exportar seus dados de treino nas telas do aplicativo;</li>
+        <li>corrigir ou apagar treinos e sessões pelas telas do app;</li>
+        <li>alterar a senha em <strong>Alterar senha</strong>;</li>
+        <li>excluir a conta em <strong>Excluir conta</strong> ou limpar os dados do aplicativo;</li>
+        <li>
+          escrever para <a href="mailto:contato.liftrank@gmail.com">contato.liftrank@gmail.com</a>
+          para dúvidas ou solicitações sobre dados pessoais, inclusive as relativas às mensagens de
+          e-mail recebidas pelo suporte.
+        </li>
+      </ul>
+
+      <h2>10. Crianças e adolescentes</h2>
       <p>
         O LiftRank não é direcionado a crianças menores de 13 anos e não coleta intencionalmente
-        dados desse público.
+        dados desse público. Se um responsável acreditar que uma criança usou o aplicativo, pode
+        excluir a conta no próprio aparelho ou entrar em contato pelo canal de suporte.
       </p>
 
-      <h2>6. Alterações nesta política</h2>
+      <h2>11. Alterações nesta política</h2>
       <p>
-        Se o aplicativo passar a usar algum serviço que envie dados (por exemplo, sincronização em
-        nuvem), esta política será atualizada antes da mudança e a nova data aparecerá no topo desta
-        página.
+        A data no topo desta página indica a última revisão. Se o aplicativo passar a usar algum
+        serviço que envie dados (por exemplo, sincronização em nuvem), esta política será
+        atualizada antes da mudança. Alterações relevantes também serão refletidas na nova versão
+        do app e, quando aplicável, na página do Google Play.
       </p>
 
-      <h2>7. Contato</h2>
+      <h2>12. Contato</h2>
       <p>
-        Dúvidas sobre privacidade ou sobre o funcionamento do aplicativo podem ser enviadas para
-        <a href="mailto:contato.liftrank@gmail.com">contato.liftrank@gmail.com</a>.
+        Dúvidas sobre privacidade, suporte ou sobre o funcionamento do aplicativo podem ser
+        enviadas para
+        <a href="mailto:contato.liftrank@gmail.com">contato.liftrank@gmail.com</a>. Respondemos em
+        até 5 dias úteis; pedidos formais de direitos da LGPD seguem os prazos legais indicados na
+        seção 5.
       </p>
 
       <footer>
