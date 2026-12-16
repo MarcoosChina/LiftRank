@@ -15,11 +15,12 @@ status e critério de conclusão.
 
 ## Próximo a fazer
 
-> **S-05 — Preencher "Segurança dos dados" no Play Console** · `P0` · esforço `S`
-> Motivo: é obrigatório para publicar. A política revisada no S-04 já
-> descreve que os dados ficam no aparelho, não há backup em nuvem próprio,
-> nem compartilhamento. Falta preencher o formulário da Play com essas
-> respostas e publicar a URL da política.
+> **S-05 — Preencher "Segurança dos dados" no Play Console** · `P0` · esforço `S` · `⛔ bloqueado`
+> Motivo: depende do seu acesso ao Play Console e do AAB de produção. As
+> respostas estão preparadas no item S-05 abaixo, a política está publicada
+> e a página web de exclusão já está no ar. Enquanto o Console não estiver
+> disponível, o próximo item executável é **S-07 — Migrar o hash de senha
+> para um KDF lento** (`P1`, `M`).
 
 ## Como ler
 
@@ -35,11 +36,11 @@ status e critério de conclusão.
 
 | Urgência | Feitos | Total |
 |---|---|---|
-| P0 | 4 | 6 |
+| P0 | 5 | 6 |
 | P1 | 0 | 8 |
 | P2 | 0 | 8 |
 | P3 | 0 | 5 |
-| **Geral** | **4** | **27** |
+| **Geral** | **5** | **27** |
 
 ## Índice
 
@@ -49,8 +50,8 @@ status e critério de conclusão.
 | **S-02** | Exclusão de conta dentro do app | P0 | M | ✅ feito (`3ee0cac`) |
 | **S-03** | Corrigir a recuperação de senha | P0 | M | ✅ feito (`1fa02d4`) |
 | **S-04** | Atualizar a Política de Privacidade | P0 | S | ✅ feito (`6b313ae`) |
-| **S-05** | Preencher "Segurança dos dados" no Play Console | P0 | S | ⏳ |
-| **S-06** | Definir o enquadramento da exclusão de conta | P0 | S/M | ⏳ |
+| **S-05** | Preencher "Segurança dos dados" no Play Console | P0 | S | ⛔ bloqueado (Play Console) |
+| **S-06** | Definir o enquadramento da exclusão de conta | P0 | S/M | ✅ feito (`9801f0a`) |
 | **S-07** | Migrar o hash de senha para um KDF lento | P1 | M | ⏳ |
 | **S-08** | Publicar Termos de Uso | P1 | S | ⏳ |
 | **S-09** | Endurecer a política de senha | P1 | S | ⏳ |
@@ -189,27 +190,54 @@ status e critério de conclusão.
     pelo GitHub Pages com o merge na `main`, e a URL deve ser conferida
     após o push.
 
-- [ ] **S-05 · Preencher "Segurança dos dados" no Play Console** · `P0` · `S`
+- [ ] **S-05 · Preencher "Segurança dos dados" no Play Console** · `P0` · `S` · `⛔`
   - **Por quê:** é obrigatório para publicar e respostas erradas causam
     rejeição.
-  - **O que fazer:** declarar que os dados ficam no dispositivo e não são
-    compartilhados (provavelmente "nenhum dado coletado", já que
-    "coleta" na Play significa transmissão para fora do aparelho);
-    responder as perguntas de exclusão de dados; informar a URL da
-    política; declarar criptografia em trânsito apenas se houver.
+  - **Bloqueio:** depende do acesso ao Play Console e do build AAB de
+    produção; não é executável pelo repositório.
+  - **Respostas preparadas para o Console:**
+    - **Segurança dos dados:** “nenhum dado coletado” e “nenhum dado
+      compartilhado”. O app não transmite dados para fora do aparelho;
+      na Play, “coleta” significa transmissão para fora do dispositivo.
+      Se o formulário pedir tipos de dados, deixar todos desmarcados.
+    - **Criptografia em trânsito:** não se aplica (o app não transmite
+      dados); não marcar como prática de segurança se não houver coleta.
+    - **Exclusão de dados/contas:** informar que o usuário pode excluir a
+      conta dentro do app (**menu → Excluir conta**) e informar a URL web
+      `https://marcooschina.github.io/LiftRank/excluir-conta.html`
+      (publicada no S-06).
+    - **URL da Política de Privacidade:**
+      `https://marcooschina.github.io/LiftRank/privacidade.html`.
+    - **Anúncios:** não; **acesso ao app:** o modo convidado funciona sem
+      conta, então não há credenciais especiais para o revisor.
   - **Pronto quando:** formulário salvo e aprovado no Console.
 
-- [ ] **S-06 · Definir o enquadramento da exclusão de conta** · `P0` · `S`/`M`
+- [x] **S-06 · Definir o enquadramento da exclusão de conta** · `P0` · `S`/`M` · ✅
   - **Por quê:** a Play exige exclusão no app **e** um link web quando o
     app permite criar "app account". O FAQ oficial isenta contas criadas
     e operadas **offline**, que é o caso do LiftRank — mas o revisor pode
     não entender a nuance.
-  - **O que fazer:** escolher uma das opções e registrar a decisão:
-    - (a) documentar a isenção no Console; ou
-    - (b) publicar `docs/excluir-conta.html` com instruções e e-mail de
-      contato, e informar essa URL no formulário.
+  - **Decisão registrada:** escolhida a opção **(b)**: publicar uma página
+    web própria mesmo que a conta offline possa se enquadrar na isenção.
+    O custo é baixo e evita depender da interpretação do revisor; a
+    página explica a exclusão no app, o caminho alternativo para quem não
+    consegue entrar (limpar dados/desinstalar), o que é apagado, o que
+    acontece com arquivos exportados e o canal de contato.
+  - **O que foi feito:**
+    - `docs/excluir-conta.html`: página autônoma no mesmo visual da
+      política, com passo a passo real do drawer (**Excluir conta** →
+      **Continuar** → **Excluir tudo**), aviso de irreversibilidade,
+      modo convidado, limpeza de dados no Android, arquivos JSON/CSV e
+      contato `contato.liftrank@gmail.com`.
+    - `docs/privacidade.html`: seção 7 ganhou link para a página de
+      exclusão.
+    - HTML das duas páginas validado (tags balanceadas).
+  - **URL pública:** `https://marcooschina.github.io/LiftRank/excluir-conta.html`
+  - **Feito em:** `9801f0a` (branch `chore/pagina-exclusao-conta`).
   - **Pronto quando:** decisão registrada e, se aplicável, link no ar e
-    preenchido no Console.
+    preenchido no Console. → Página publicada e linkada na política;
+    falta apenas copiar a URL para o formulário do Play Console junto
+    com o S-05 (bloqueado por acesso ao Console).
 
 ------------------------------------------------------------------------
 
@@ -406,9 +434,9 @@ enquanto a arquitetura não mudar:
 ## Ordem de execução sugerida
 
 1. **Fechar o risco de dados na nuvem:** S-01 ✅ → S-04 ✅.
-2. **Fechar os fluxos de conta:** S-02 ✅ → S-03 ✅ → S-06.
-3. **Preparar a loja:** S-05 (próximo).
-4. **Endurecer:** S-07 → S-09 → S-10 → S-11 → S-12 → S-13 → S-14.
+2. **Fechar os fluxos de conta:** S-02 ✅ → S-03 ✅ → S-06 ✅.
+3. **Preparar a loja:** S-05 (⛔ bloqueado pelo acesso ao Play Console; URL de exclusão já publicada).
+4. **Endurecer:** S-07 (próximo executável) → S-09 → S-10 → S-11 → S-12 → S-13 → S-14.
 5. **Publicar:** S-08 (Termos) pode entrar junto com o primeiro release.
 6. **Depois do lançamento:** P2 e P3 conforme prioridade de produto.
 
@@ -439,3 +467,4 @@ Uma tarefa só fecha quando:
 | 16/12/2026 | S-02 concluído (`3ee0cac`): exclusão de conta no drawer, cascata com FK ligada e sessão limpa; próximo é S-03. |
 | 16/12/2026 | S-03 concluído (`1fa02d4`): reset sem prova removido, "Alterar senha" exige senha atual, "Esqueci" honesto e política atualizada; próximo é S-04. |
 | 16/12/2026 | S-04 concluído (`6b313ae`): política revisada com backup Android, exportação, exclusão, retenção, LGPD e prazos de contato; próximo é S-05. |
+| 16/12/2026 | S-06 concluído (`9801f0a`): página web de exclusão publicada e linkada na política; S-05 segue bloqueado pelo Play Console, com respostas preparadas; próximo executável é S-07. |

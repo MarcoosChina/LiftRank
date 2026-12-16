@@ -11,6 +11,7 @@
 - [Etapa 04 — Exclusão de conta no app (S-02)](#etapa-04--exclusão-de-conta-no-app-s-02)
 - [Etapa 05 — Alteração de senha e recuperação honesta (S-03)](#etapa-05--alteração-de-senha-e-recuperação-honesta-s-03)
 - [Etapa 06 — Política de Privacidade revisada (S-04)](#etapa-06--política-de-privacidade-revisada-s-04)
+- [Etapa 07 — Página web de exclusão de conta (S-06)](#etapa-07--página-web-de-exclusão-de-conta-s-06)
 
 ---
 
@@ -388,13 +389,77 @@ Também precisava ficar coerente com o formulário de Segurança dos dados da Pl
 
 ---
 
+## Etapa 07 — Página web de exclusão de conta (S-06)
+
+**Período:** dezembro de 2026
+**Branch:** `chore/pagina-exclusao-conta`
+**Commits:** `9801f0a`
+
+### 1. O problema
+
+A Play exige exclusão dentro do app e um link web quando o app permite criar
+conta. O LiftRank é offline e já tem exclusão no app desde S-02; o FAQ oficial
+pode isentar contas operadas apenas offline, mas o revisor pode não entender a
+nuance. Além disso, quem esquece a senha não consegue entrar para excluir a
+conta, então a página web precisava explicar o caminho alternativo.
+
+### 2. A decisão
+
+- **Opção (b) do backlog:** publicar uma página web própria de exclusão mesmo
+  que a conta offline possa se enquadrar na isenção. O custo é baixo e elimina
+  a dependência da interpretação do revisor.
+- **Ser honesto sobre o funcionamento offline:** como não há servidor, a página
+  não promete exclusão remota; explica o passo a passo no app, o que é apagado
+  e que, sem acesso à conta, a saída é limpar os dados do app ou desinstalar
+  (apagando todas as contas e treinos do aparelho).
+- **Cobrir os detalhes:** modo convidado, o que permanece (catálogo de
+  exercícios e outras contas), arquivos JSON/CSV exportados que ficam fora do
+  app, retenção de mensagens de e-mail e canal de contato.
+- **Linkar na política:** a seção 7 de `docs/privacidade.html` passou a apontar
+  para a página de exclusão.
+
+### 3. O que foi entregue
+
+- `docs/excluir-conta.html`: página autônoma no mesmo visual da política, com
+  instruções reais do drawer (**Excluir conta** → **Continuar** → **Excluir
+  tudo**), aviso de irreversibilidade, alternativa pelo Android, contato
+  `contato.liftrank@gmail.com` e link para a política.
+- `docs/privacidade.html`: link para a página de exclusão na seção 7.
+- `backlog_seguranca.md`: S-06 concluído (`9801f0a`), progresso P0 5/6 e geral
+  5/27; S-05 marcado como bloqueado pelo Play Console com as respostas
+  preparadas; próximo executável é S-07.
+- `IDEIAS_seguranca.md`: URLs, funcionalidades de privacidade atuais, checklist
+  e plano incremental atualizados.
+- `HISTORICO.md`: esta Etapa 07.
+
+### 4. Como foi validado
+
+- Estrutura HTML de `docs/privacidade.html` e `docs/excluir-conta.html`
+  validada (tags balanceadas) → `HTML_OK`.
+- `npx tsc --noEmit` → exit 0.
+- `npx expo lint` → exit 0.
+- `npx jest --ci` → 42/42.
+- Publicação: GitHub Pages atualiza a partir da `main` após o merge; URL
+  pública conferida depois do push.
+
+### 5. Próximos passos
+
+1. S-05: preencher "Segurança dos dados" no Play Console (bloqueado pelo acesso
+   ao Console); as respostas estão preparadas no backlog.
+2. Copiar a URL `https://marcooschina.github.io/LiftRank/excluir-conta.html`
+   para o formulário de exclusão de conta do Console junto com o S-05.
+3. Próximo item executável no repositório: S-07 (KDF lento para senhas).
+4. Teste manual no aparelho das telas de S-02 e S-03 (pendência registrada).
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
 4. **Validação:** tipos, lint, 42 testes e export.
-5. **Próximo passo:** preparar o Play Console (S-05), decidir S-06 e publicar.
+5. **Próximo passo:** preencher o Play Console (S-05), publicar a URL de exclusão e lançar.
 
 ## Glossário rápido
 
