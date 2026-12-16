@@ -19,8 +19,8 @@ status e critério de conclusão.
 > Motivo: depende do seu acesso ao Play Console e do AAB de produção. As
 > respostas estão preparadas no item S-05 abaixo, a política está publicada
 > e a página web de exclusão já está no ar. Enquanto o Console não estiver
-> disponível, o próximo item executável é **S-07 — Migrar o hash de senha
-> para um KDF lento** (`P1`, `M`).
+> disponível, o próximo item executável é **S-08 — Publicar Termos de Uso**
+> (`P1`, `S`), seguido de **S-09 — Endurecer a política de senha**.
 
 ## Como ler
 
@@ -37,10 +37,10 @@ status e critério de conclusão.
 | Urgência | Feitos | Total |
 |---|---|---|
 | P0 | 5 | 6 |
-| P1 | 0 | 8 |
+| P1 | 1 | 8 |
 | P2 | 0 | 8 |
 | P3 | 0 | 5 |
-| **Geral** | **5** | **27** |
+| **Geral** | **6** | **27** |
 
 ## Índice
 
@@ -52,7 +52,7 @@ status e critério de conclusão.
 | **S-04** | Atualizar a Política de Privacidade | P0 | S | ✅ feito (`6b313ae`) |
 | **S-05** | Preencher "Segurança dos dados" no Play Console | P0 | S | ⛔ bloqueado (Play Console) |
 | **S-06** | Definir o enquadramento da exclusão de conta | P0 | S/M | ✅ feito (`9801f0a`) |
-| **S-07** | Migrar o hash de senha para um KDF lento | P1 | M | ⏳ |
+| **S-07** | Migrar o hash de senha para um KDF lento | P1 | M | ✅ feito (`620670b`) |
 | **S-08** | Publicar Termos de Uso | P1 | S | ⏳ |
 | **S-09** | Endurecer a política de senha | P1 | S | ⏳ |
 | **S-10** | Testes de exclusão de conta | P1 | S | ⏳ |
@@ -243,17 +243,35 @@ status e critério de conclusão.
 
 ## P1 — Antes do lançamento público
 
-- [ ] **S-07 · Migrar o hash de senha para um KDF lento** · `P1` · `M`
+- [x] **S-07 · Migrar o hash de senha para um KDF lento** · `P1` · `M` · ✅
   - **Por quê:** SHA-256 é rápido por design. Se o banco vazar, senhas
     são quebradas em escala. O código já versiona o algoritmo
     (`password_algo`) e `verifyPassword` respeita o valor gravado, então
     a migração pode ser transparente no login.
-  - **O que fazer:** adicionar PBKDF2 ou scrypt (por exemplo
-    `@noble/hashes`), criar `PASSWORD_ALGO = 'pbkdf2-sha256-v2'`,
-    recalcular o hash no login quando `algo` for antigo e manter
-    compatibilidade com contas existentes.
+  - **O que foi feito:**
+    - `@noble/hashes` `^2.5.0` instalado via `npx expo install`; novo
+      algoritmo `pbkdf2-sha256-v2` com PBKDF2-HMAC-SHA256 assíncrono
+      (`pbkdf2Async`), **210.000 iterações**, salt de 16 bytes em hex e
+      chave derivada de 32 bytes (`asyncTick: 10`).
+    - `src/db/password.ts`: `PASSWORD_ALGO = 'pbkdf2-sha256-v2'`,
+      `LEGACY_PASSWORD_ALGO = 'sha256-salt-v1'`, validação de salt
+      malformado/algoritmo desconhecido e verificação em tempo constante.
+    - `src/db/repo.ts`: `loginUser` continua aceitando contas legadas em
+      `sha256-salt-v1` e texto puro e faz **rehash transparente** para o
+      KDF atual no login; senha errada não migra; falha ao gravar a
+      migração não impede o login válido.
+    - Testes: vetor PBKDF2 conferido com `node:crypto`, verificação do
+      formato legado, salt/algoritmo inválidos, migração no login (v1,
+      texto puro, algoritmo atual, senha errada e falha de gravação).
+    - Jest: `transformIgnorePatterns` inclui `@noble/hashes` (pacote ESM).
+  - **Decisão registrada:** 210 mil iterações equilibram segurança e tempo
+    de login em JS/Hermes (benchmark local em Node: ~315 ms); aumentar o
+    custo exige uma nova versão de `PASSWORD_ALGO` para rehash no login.
+  - **Feito em:** `620670b` (branch `feature/kdf-senha`).
   - **Pronto quando:** novas senhas usam o KDF; contas antigas migram no
-    login; testes de hash/verificação passam.
+    login; testes de hash/verificação passam. → `tsc`, `lint` e 52/52
+    testes passam; **falta validar visualmente no aparelho/Expo Go** o
+    login de uma conta existente e o tempo do KDF (pendência manual).
 
 - [ ] **S-08 · Publicar Termos de Uso** · `P1` · `S`
   - **Por quê:** define regras, limites de responsabilidade e deixa claro
@@ -436,8 +454,8 @@ enquanto a arquitetura não mudar:
 1. **Fechar o risco de dados na nuvem:** S-01 ✅ → S-04 ✅.
 2. **Fechar os fluxos de conta:** S-02 ✅ → S-03 ✅ → S-06 ✅.
 3. **Preparar a loja:** S-05 (⛔ bloqueado pelo acesso ao Play Console; URL de exclusão já publicada).
-4. **Endurecer:** S-07 (próximo executável) → S-09 → S-10 → S-11 → S-12 → S-13 → S-14.
-5. **Publicar:** S-08 (Termos) pode entrar junto com o primeiro release.
+4. **Endurecer:** S-07 ✅ → S-09 (próximo executável) → S-10 → S-11 → S-12 → S-13 → S-14.
+5. **Publicar:** S-08 (Termos, executável já) pode entrar junto com o primeiro release.
 6. **Depois do lançamento:** P2 e P3 conforme prioridade de produto.
 
 ## Como atualizar este backlog
@@ -468,3 +486,4 @@ Uma tarefa só fecha quando:
 | 16/12/2026 | S-03 concluído (`1fa02d4`): reset sem prova removido, "Alterar senha" exige senha atual, "Esqueci" honesto e política atualizada; próximo é S-04. |
 | 16/12/2026 | S-04 concluído (`6b313ae`): política revisada com backup Android, exportação, exclusão, retenção, LGPD e prazos de contato; próximo é S-05. |
 | 16/12/2026 | S-06 concluído (`9801f0a`): página web de exclusão publicada e linkada na política; S-05 segue bloqueado pelo Play Console, com respostas preparadas; próximo executável é S-07. |
+| 16/12/2026 | S-07 concluído (`620670b`): senhas novas em PBKDF2-HMAC-SHA256 (210 mil iterações, `pbkdf2-sha256-v2`) e rehash transparente de contas legadas no login; 52 testes passando; próximo executável é S-08. |

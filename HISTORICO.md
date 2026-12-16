@@ -12,6 +12,7 @@
 - [Etapa 05 — Alteração de senha e recuperação honesta (S-03)](#etapa-05--alteração-de-senha-e-recuperação-honesta-s-03)
 - [Etapa 06 — Política de Privacidade revisada (S-04)](#etapa-06--política-de-privacidade-revisada-s-04)
 - [Etapa 07 — Página web de exclusão de conta (S-06)](#etapa-07--página-web-de-exclusão-de-conta-s-06)
+- [Etapa 08 — KDF lento para senhas (S-07)](#etapa-08--kdf-lento-para-senhas-s-07)
 
 ---
 
@@ -453,13 +454,86 @@ conta, então a página web precisava explicar o caminho alternativo.
 
 ---
 
+## Etapa 08 — KDF lento para senhas (S-07)
+
+**Período:** dezembro de 2026
+**Branch:** `feature/kdf-senha`
+**Commits:** `620670b`
+
+### 1. O problema
+
+As senhas eram armazenadas com SHA-256 + salt (`sha256-salt-v1`). SHA-256 é
+rápido por design: se o banco local vazasse, senhas poderiam ser testadas em
+escala. O código já versionava o algoritmo em `password_algo`, mas ainda não
+havia um KDF lento nem migração automática das contas existentes.
+
+### 2. A decisão
+
+- **PBKDF2-HMAC-SHA256 assíncrono** via `@noble/hashes` (`^2.5.0`, instalado
+  com `npx expo install`), compatível com JS/Hermes e sem módulo nativo novo.
+- **Custo de 210 mil iterações**, salt de 16 bytes em hex e chave derivada de
+  32 bytes (`asyncTick: 10` para não travar a interface). Em benchmark local
+  no Node, 100 mil iterações levaram ~143 ms e 210 mil ~315 ms; aumentar o
+  custo exige uma nova versão de `PASSWORD_ALGO` para que o rehash aconteça
+  no próximo login.
+- **Formato novo versionado:** `PASSWORD_ALGO = 'pbkdf2-sha256-v2'`, mantendo
+  `LEGACY_PASSWORD_ALGO = 'sha256-salt-v1'` apenas para validar e migrar.
+- **Migração transparente:** `loginUser` recalcula o hash com o KDF atual e
+  regrava `password_hash`, `password_salt`, `password_algo` e limpa a coluna
+  legada `password` quando o login é válido e a conta ainda está em v1 ou em
+  texto puro. Senha errada nunca migra; se a gravação da migração falhar, o
+  login válido continua funcionando e a próxima tentativa tenta de novo.
+- **Rejeição segura:** salt malformado ou algoritmo desconhecido retornam
+  `false` na verificação e erro explícito ao gerar hash novo.
+
+### 3. O que foi entregue
+
+- `LiftRankApp/package.json` e `package-lock.json`: dependência
+  `@noble/hashes` e `transformIgnorePatterns` do Jest incluindo
+  `@noble/hashes` (pacote ESM).
+- `LiftRankApp/src/db/password.ts`: PBKDF2 assíncrono, constantes de custo,
+  decodificação de salt em hex, compatibilidade com `sha256-salt-v1`,
+  validação de formato e comparação em tempo constante.
+- `LiftRankApp/src/db/repo.ts`: rehash transparente no `loginUser` para contas
+  v1 e texto puro, com proteção para falha de gravação.
+- `LiftRankApp/src/db/password.test.ts`: vetor PBKDF2 conferido com
+  `node:crypto`, verificação do formato legado, salt/algoritmo inválidos.
+- `LiftRankApp/src/db/login-user.test.ts`: testes de migração v1, texto puro,
+  conta já atual, senha errada sem migração, falha de gravação e usuário
+  inexistente.
+- `backlog_seguranca.md`: S-07 concluído (`620670b`), P1 1/8 e geral 6/27;
+  próximo executável é S-08.
+- `IDEIAS_seguranca.md`: hash atual e checklist atualizados.
+- `HISTORICO.md`: esta Etapa 08.
+
+### 4. Como foi validado
+
+- `npx tsc --noEmit` → exit 0.
+- `npx expo lint` → exit 0.
+- `npx jest --ci` → 52/52 (5 suites).
+- Vetor PBKDF2 validado contra `node:crypto.pbkdf2Sync`; migração legada
+  coberta por testes unitários.
+- **Pendência manual:** testar visualmente no aparelho/Expo Go o login de uma
+  conta existente (migração) e o tempo de resposta do KDF; nenhuma alteração
+  visual de tela foi feita.
+
+### 5. Próximos passos
+
+1. S-05: preencher "Segurança dos dados" no Play Console (bloqueado pelo acesso
+   ao Console); as respostas estão preparadas no backlog.
+2. Próximo item executável no repositório: S-08 (publicar Termos de Uso).
+3. Teste manual no aparelho: login com conta existente (S-07) e telas de
+   S-02/S-03 (pendências registradas).
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
-4. **Validação:** tipos, lint, 42 testes e export.
-5. **Próximo passo:** preencher o Play Console (S-05), publicar a URL de exclusão e lançar.
+4. **Validação:** tipos, lint, 52 testes e export.
+5. **Próximo passo:** preencher o Play Console (S-05), publicar Termos de Uso (S-08) e lançar.
 
 ## Glossário rápido
 
@@ -473,6 +547,8 @@ conta, então a página web precisava explicar o caminho alternativo.
 | **allowBackup** | Flag do Android que permite ao sistema copiar os dados do app para o Google Drive. |
 | **Cascata (ON DELETE CASCADE)** | Regra do banco que apaga os filhos (treinos, séries) quando o pai (usuário) é apagado. |
 | **PRAGMA foreign_keys** | Chave do SQLite que liga a checagem de chaves estrangeiras; vale por conexão. |
+| **KDF** | Função de derivação de chave; transforma a senha em hash devagar de propósito para dificultar ataques. |
+| **PBKDF2** | KDF lento com salt e muitas iterações (aqui, PBKDF2-HMAC-SHA256 com 210 mil iterações). |
 
 ---
 
