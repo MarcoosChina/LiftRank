@@ -9,6 +9,7 @@
 - [Etapa 02 — Backlog de segurança e backup do Android desativado](#etapa-02--backlog-de-segurança-e-backup-do-android-desativado)
 - [Etapa 03 — Correção das rotas tipadas](#etapa-03--correção-das-rotas-tipadas)
 - [Etapa 04 — Exclusão de conta no app (S-02)](#etapa-04--exclusão-de-conta-no-app-s-02)
+- [Etapa 05 — Alteração de senha e recuperação honesta (S-03)](#etapa-05--alteração-de-senha-e-recuperação-honesta-s-03)
 
 ---
 
@@ -259,13 +260,72 @@ migração e o `PRAGMA` vale por conexão.
 
 ---
 
+## Etapa 05 — Alteração de senha e recuperação honesta (S-03)
+
+**Período:** dezembro de 2026
+**Branch:** `bugfix/recuperacao-senha`
+**Commits:** `1fa02d4`
+
+### 1. O problema
+
+A tela "Esqueceu a senha?" trocava a senha só informando o e-mail: em um
+aparelho compartilhado, qualquer pessoa podia assumir a conta de outra e ver o
+histórico. O app é offline e não envia e-mails, então prometer "recuperação"
+era inseguro e desonesto.
+
+### 2. A decisão
+
+- **Trocar senha só autenticado e com a senha atual:** nova tela "Alterar
+  senha" no drawer exige a senha atual antes de gravar a nova.
+- **Remover `resetPassword` sem credencial** e o teste antigo.
+- **Fluxo honesto em "Esqueci minha senha":** explica que não há recuperação
+  por e-mail, indica "Alterar senha" para quem está logado, oferece contato
+  com o suporte e avisa que limpar os dados/reinstalar apaga todas as contas
+  e treinos.
+- **Sem botão de apagar conta sem login:** como o app não tem servidor, só o
+  e-mail não prova nada; um botão desses permitiria que um terceiro apagasse
+  os dados de outra pessoa. O caminho seguro ficou sendo suporte ou limpar os
+  dados do app nas configurações do sistema, com aviso claro.
+- **Política atualizada** nas seções de armazenamento, senha e exclusão.
+
+### 3. O que foi entregue
+
+- `src/db/repo.ts`: `changePassword(db, userId, senhaAtual, novaSenha)`,
+  verificador compartilhado com `loginUser` (inclui conta legada) e remoção de
+  `resetPassword`.
+- `src/app/(tabs)/alterar-senha.tsx`: tela autenticada com senha atual, nova
+  senha, confirmação e redirect para o login sem sessão.
+- `src/app/(auth)/forgot-password.tsx`: fluxo explicativo com suporte e
+  orientação de recomeço; sem alteração de senha.
+- `src/components/app-drawer.tsx` e `(tabs)/_layout.tsx`: entrada "Alterar
+  senha" no menu da conta e rota no drawer.
+- `src/utils/app-links.ts`: `openSupport()` com assunto de suporte.
+- `docs/privacidade.html`: seção 4 atualizada e data de atualização em 16/12/2026.
+- `src/db/change-password.test.ts`: 6 testes (substitui o teste de reset).
+- Backlog e `IDEIAS_seguranca.md` atualizados (S-03 concluído).
+
+### 4. Como foi validado
+
+- `npx tsc --noEmit` → exit 0.
+- `npx expo lint` → exit 0.
+- `npx jest --ci` → 42/42.
+- Pendente: conferir as telas no aparelho em build de teste (EAS).
+
+### 5. Próximos passos
+
+1. S-04: revisão completa da Política de Privacidade (backup, exportação,
+   contato e prazo).
+2. S-05: preencher a Segurança dos dados no Play Console.
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
-4. **Validação:** tipos, lint, 36 testes e export.
-5. **Próximo passo:** concluir S-03, atualizar a política e publicar na Play.
+4. **Validação:** tipos, lint, 42 testes e export.
+5. **Próximo passo:** revisar a política (S-04), preparar Play Console e publicar.
 
 ## Glossário rápido
 
