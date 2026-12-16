@@ -21,19 +21,23 @@ export default function SignupScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   async function handleSignup() {
+    if (loading) return;
     if (!name || !email || !password) {
       setError('Preencha todos os campos.');
       return;
     }
+    setLoading(true);
+    setError('');
     const res = await registerUser(db, name, email, password);
     if (!res.success || !res.userId) {
       setError(res.error ?? 'Erro ao cadastrar.');
+      setLoading(false);
       return;
     }
     useAuthStore.getState().setSession({ id: res.userId, name, email });
-    setError('');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.replace('/');
   }
@@ -102,7 +106,11 @@ export default function SignupScreen() {
                 />
               </View>
 
-              <PrimaryButton label="CADASTRAR" onPress={handleSignup} />
+              <PrimaryButton
+                label={loading ? 'CADASTRANDO...' : 'CADASTRAR'}
+                onPress={handleSignup}
+                disabled={loading}
+              />
 
               <View style={styles.footerRow}>
                 <ThemedText type="small" style={{ color: theme.textSecondary }}>

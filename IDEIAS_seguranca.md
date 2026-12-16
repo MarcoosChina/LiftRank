@@ -6,7 +6,7 @@
 **Plataforma:** React Native + Expo (SDK 58)\
 **Navegação:** Expo Router 58 (confirmado)\
 **Backend/banco:** sem backend; SQLite local (`expo-sqlite`, arquivo `liftrank.db`)\
-**Autenticação atual:** login local em SQLite (PBKDF2-HMAC-SHA256 com 210 mil iterações + salt por usuário; contas antigas migram no login; sessão em `expo-sqlite/kv-store`)\
+**Autenticação atual:** login local em SQLite (PBKDF2-HMAC-SHA256 com 50 mil iterações + salt por usuário; contas antigas migram no login; sessão em `expo-sqlite/kv-store`)\
 **Hospedagem/distribuição:** builds no EAS (AAB para Android); sem backend hospedado; política de privacidade no GitHub Pages\
 **Pagamentos:** assinatura planejada (não implementada)\
 **IA:** integração planejada (não implementada)\
@@ -157,10 +157,12 @@ depende de funcionalidades e tecnologias adotadas.
 - **#4 HTTPS/TLS:** a única URL externa é a política no GitHub Pages
   (HTTPS).
 - **#5 Hashing de senhas:** ✅ **PBKDF2-HMAC-SHA256 + salt por usuário**
-  (`pbkdf2-sha256-v2`, 210 mil iterações, via `@noble/hashes`; S-07).
-  Contas antigas em `sha256-salt-v1` ou texto puro continuam entrando e
-  são migradas com rehash transparente no login. Não é Argon2id/bcrypt;
-  aumentar o custo exige nova versão de algoritmo.
+  (`pbkdf2-sha256-v3`, 50 mil iterações, via `@noble/hashes`; S-07).
+  Contas em `pbkdf2-sha256-v2` (210 mil iterações), `sha256-salt-v1` ou
+  texto puro continuam entrando e são migradas com rehash transparente no
+  login. Não é Argon2id/bcrypt; 50 mil é um equilíbrio para JS/Hermes
+  porque o `expo-crypto` do SDK 58 não tem PBKDF2 nativo, e aumentar o
+  custo exige nova versão de algoritmo.
 - **#6 SQL Injection:** ✅ as consultas usam parâmetros (`?`).
 - **#8 Rate limiting:** ❌ não existe; o login local não tem bloqueio
   por tentativas.
@@ -312,7 +314,7 @@ Cuidados de produto:
   log estruturado nem de produção.
 - **#33 Monitoramento:** ❌ não existe.
 - **#34 Resposta a incidentes:** ❌ não documentada.
-- **#36 Testes de segurança:** há 52 testes funcionais (`jest`), `tsc`,
+- **#36 Testes de segurança:** há 54 testes funcionais (`jest`), `tsc`,
   `lint` e `expo export`; **não há** testes específicos de isolamento
   entre contas, rate limit ou autorização.
 - **#37 Revisão de código:** há fluxo de branch/merge definido no
@@ -546,9 +548,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 
 > **Hoje:** cadastro, login, alteração de senha autenticada (exige a
 > senha atual), logout e exclusão de conta já existem; não há reset por
-> e-mail (o app é local). O hash usa PBKDF2-HMAC-SHA256 (S-07) e contas
-> antigas migram no login. Faltam verificação de e-mail, expiração de
-> sessão e bloqueio por tentativas.
+> e-mail (o app é local). O hash usa PBKDF2-HMAC-SHA256 com 50 mil
+> iterações (S-07) e contas antigas migram no login. Faltam verificação de
+> e-mail, expiração de sessão e bloqueio por tentativas.
 
 ### Fase 3 --- APIs e integridade
 
@@ -795,7 +797,8 @@ alteração de senha autenticada e reset sem credencial removido (S-03);
 política de privacidade revisada com backup, exportação, exclusão, retenção,
 LGPD e prazos de contato (S-04); página web de exclusão de conta publicada e
 linkada na política (S-06); hash de senha migrado para PBKDF2-HMAC-SHA256
-(210 mil iterações) com rehash transparente no login (S-07).
+(50 mil iterações, `pbkdf2-sha256-v3`) com rehash transparente de contas
+v2/v1/texto puro no login (S-07).
 
 1. Preencher a Play Console (S-05, bloqueado por acesso), copiando a URL da
    página de exclusão; publicar Termos de Uso (S-08).

@@ -20,19 +20,23 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   async function handleLogin() {
+    if (loading) return;
     if (!email || !password) {
       setError('Preencha todos os campos.');
       return;
     }
+    setLoading(true);
+    setError('');
     const res = await loginUser(db, email, password);
     if (!res.success || !res.user) {
       setError(res.error ?? 'E-mail ou senha inválidos.');
+      setLoading(false);
       return;
     }
     useAuthStore.getState().setSession(res.user);
-    setError('');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.replace('/');
   }
@@ -98,7 +102,11 @@ export default function LoginScreen() {
                 </Pressable>
               </Link>
 
-              <PrimaryButton label="ENTRAR" onPress={handleLogin} />
+              <PrimaryButton
+                label={loading ? 'ENTRANDO...' : 'ENTRAR'}
+                onPress={handleLogin}
+                disabled={loading}
+              />
 
               <View style={styles.footerRow}>
                 <ThemedText type="small" style={{ color: theme.textSecondary }}>

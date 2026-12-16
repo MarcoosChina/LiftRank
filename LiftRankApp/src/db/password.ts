@@ -11,10 +11,13 @@ import {
  * Versionamento do algoritmo de hash. Novos formatos devem usar um novo
  * identificador para permitir rehash transparente no login.
  */
-export const PASSWORD_ALGO = 'pbkdf2-sha256-v2';
+export const PASSWORD_ALGO = 'pbkdf2-sha256-v3';
 
 /** Formato antigo (SHA-256 rápido), mantido só para validar e migrar contas. */
 export const LEGACY_PASSWORD_ALGO = 'sha256-salt-v1';
+
+/** PBKDF2 da primeira versão (210 mil iterações), mantido para verificar contas. */
+export const LEGACY_PBKDF2_ALGO = 'pbkdf2-sha256-v2';
 
 /** 16 bytes de salt aleatório (32 caracteres em hex). */
 export const SALT_BYTES = 16;
@@ -23,11 +26,18 @@ export const SALT_BYTES = 16;
 export const HASH_BYTES = 32;
 
 /**
- * Custo do PBKDF2-HMAC-SHA256. Escolhido para equilibrar segurança e tempo
- * de login em JavaScript no aparelho; aumentar exige uma nova versão de
- * `PASSWORD_ALGO` para que o rehash aconteça no próximo login.
+ * Custo do PBKDF2-HMAC-SHA256. O `expo-crypto` do SDK 58 não oferece PBKDF2
+ * nativo, então o cálculo roda em JS/Hermes: 50 mil iterações equilibram
+ * segurança e tempo de login no aparelho. Aumentar o custo exige uma nova
+ * versão de `PASSWORD_ALGO` para que o rehash aconteça no próximo login.
  */
-export const PBKDF2_ITERATIONS = 210_000;
+export const PBKDF2_ITERATIONS = 50_000;
+
+/** Custo da versão v2, necessário para validar contas que já migraram. */
+export const LEGACY_PBKDF2_ITERATIONS = 210_000;
+
+/** Tempo máximo de trabalho síncrono antes de devolver o controle à interface. */
+export const PBKDF2_ASYNC_TICK = 50;
 
 export interface PasswordHash {
   hash: string;
@@ -67,15 +77,19 @@ async function legacyDigest(salt: string, password: string): Promise<string> {
   );
 }
 
-async function pbkdf2Digest(password: string, salt: string): Promise<string | null> {
+async function pbkdf2Digest(
+  password: string,
+  salt: string,
+  iterations: number,
+): Promise<string | null> {
   const saltBytes = fromHex(salt);
   if (!saltBytes) {
     return null;
   }
   const derived = await pbkdf2Async(sha256, password, saltBytes, {
-    c: PBKDF2_ITERATIONS,
+    c: iterations,
     dkLen: HASH_BYTES,
-    asyncTick: 10,
+    asyncTick: PBKDF2_ASYNC_TICK,
   });
   return toHex(derived);
 }
@@ -86,7 +100,10 @@ async function computeHash(
   password: string,
 ): Promise<string | null> {
   if (algo === PASSWORD_ALGO) {
-    return pbkdf2Digest(password, salt);
+    return pbkdf2Digest(password, salt, PBKDF2_ITERATIONS);
+  }
+  if (algo === LEGACY_PBKDF2_ALGO) {
+    return pbkdf2Digest(password, salt, LEGACY_PBKDF2_ITERATIONS);
   }
   if (algo === LEGACY_PASSWORD_ALGO) {
     return legacyDigest(salt, password);
