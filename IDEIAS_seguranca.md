@@ -6,7 +6,7 @@
 **Plataforma:** React Native + Expo (SDK 58)\
 **Navegação:** Expo Router 58 (confirmado)\
 **Backend/banco:** sem backend; SQLite local (`expo-sqlite`, arquivo `liftrank.db`)\
-**Autenticação atual:** login local em SQLite (PBKDF2-HMAC-SHA256 com 10 mil iterações + salt por usuário; contas antigas migram no login; sessão em `expo-sqlite/kv-store`)\
+**Autenticação atual:** login local em SQLite (PBKDF2-HMAC-SHA256 com 10 mil iterações + salt por usuário; contas antigas migram no login; sessão mínima em `expo-secure-store`, sem tokens/backend)\
 **Hospedagem/distribuição:** builds no EAS (AAB para Android); sem backend hospedado; política de privacidade no GitHub Pages\
 **Pagamentos:** assinatura planejada (não implementada)\
 **IA:** integração planejada (não implementada)\
@@ -35,7 +35,7 @@ projeto.
 | Navegação | **Expo Router 58** (Stack, Drawer e TopTabs) | Rotas em `src/app/` |
 | Banco | **SQLite local** via `expo-sqlite` (`liftrank.db`) | Dados no aparelho |
 | Tabelas | `users`, `exercises`, `plan`, `sessions`, `sets`, `cardio` | Schema v5, WAL, FKs |
-| Sessão | **`expo-sqlite/kv-store`**, chave `liftrank:auth-session` | Não é token remoto |
+| Sessão | **`expo-secure-store`**, chave `liftrank.auth-session.v1` (Android/iOS; fallback mínimo web no `kv-store`) | Registro versionado; sem token remoto |
 | Autenticação | Login local (PBKDF2-HMAC-SHA256 + salt por usuário) | Sem e-mail verificado |
 | Backup do sistema | **Desativado** (`android.allowBackup: false`) | Android não copia o banco para o Google Drive |
 | Backend | **Nenhum** | Sem API, sem nuvem |
@@ -48,10 +48,12 @@ projeto.
 App (Expo + React Native + Expo Router)
         │
         ├── Dados ──────────► SQLite local (liftrank.db)
-        ├── Sessão ─────────► expo-sqlite/kv-store
+        ├── Sessão ─────────► expo-secure-store (registro mínimo; fallback web no kv-store)
         └── Páginas ────────► GitHub Pages (docs/privacidade.html e docs/excluir-conta.html)
 
-Sem backend, sem banco na nuvem e sem serviço de autenticação externo.
+Sem backend, sem banco na nuvem e sem serviço de autenticação externo. A
+sessão local não é token remoto: guarda só modo e `userId` (conta) ou modo
+convidado.
 ```
 
 ### O que já existe e o que ainda não existe
@@ -63,7 +65,7 @@ Sem backend, sem banco na nuvem e sem serviço de autenticação externo.
 | Consultas SQL parametrizadas | ✅ |
 | Senha com hash + salt (nunca texto puro) | ✅ |
 | Isolamento por usuário (`user_id`) nas consultas locais | ⚠️ só no cliente |
-| Sessão persistida localmente | ⚠️ sem expiração/renovação |
+| Sessão em armazenamento seguro (`expo-secure-store`) | ✅ (S-20), sem expiração/renovação (S-16/S-23) |
 | Backup do sistema (Android) desativado | ✅ |
 | Verificação de e-mail | ❌ |
 | Exclusão de conta | ✅ (drawer, dupla confirmação, cascata) |
@@ -89,22 +91,28 @@ para uma eventual evolução.
 | Autenticação | **Login local (PBKDF2-HMAC-SHA256 + salt)** | Avaliar Supabase Auth (ou outro provedor) |
 | Autorização | Filtro por `user_id` nas consultas SQLite | RLS no banco, se adotar Supabase |
 | Operações privilegiadas | Calculadas no próprio app (ex.: XP/nível) | Edge Functions/backend para integridade |
-| Armazenamento sensível | **`expo-sqlite/kv-store`** | Avaliar `expo-secure-store` |
+| Armazenamento sensível | **`expo-secure-store`** (Android/iOS; fallback mínimo web no `kv-store`) | — |
 | Build e distribuição | **EAS Build** (produção = AAB) | Publicação nas lojas |
 | Pagamentos | Não implementado | Provedor externo + webhooks no servidor |
 | IA | Não implementado | Provedor externo via backend |
 
-**Importante:** Expo Router, SQLite e EAS Build são tecnologias
-**confirmadas** no projeto. Supabase, RLS, Edge Functions, SecureStore,
-pagamentos e IA são **recomendações futuras**, não o que existe hoje. A
-migração para backend gerenciado só faz sentido se surgir necessidade de
-conta entre aparelhos; hoje os dados são locais por decisão de produto.
+**Importante:** Expo Router, SQLite, EAS Build e `expo-secure-store` são
+tecnologias **confirmadas** no projeto. Supabase, RLS, Edge Functions,
+pagamentos e IA são **recomendações futuras**, não o que existe hoje. O
+SecureStore (S-20) guarda só o registro mínimo da sessão; a migração para
+backend gerenciado só faz sentido se surgir necessidade de conta entre
+aparelhos; hoje os dados são locais por decisão de produto.
 
 ### Cuidados específicos do Expo
 
-1. Hoje a sessão fica em `expo-sqlite/kv-store` (SQLite), não em token
-    remoto. Se surgir autenticação com token, não armazenar em
-    AsyncStorage sem avaliação de risco; avaliar `expo-secure-store`.
+1. A sessão fica em `expo-secure-store` (Android/iOS) como registro mínimo
+    versionado (conta: só `userId`; convidado: só o modo), sem senha, hash,
+    nome, e-mail ou token; nome e e-mail são lidos do SQLite após validar a
+    conta. Na web, sem SecureStore, o mesmo registro mínimo usa o `kv-store`;
+    a chave antiga `liftrank:auth-session` é migrada e removida. Se surgir
+    autenticação com token/backend (S-23), não guardar tokens em
+    AsyncStorage/kv-store desprotegido e implementar renovação/expiração no
+    servidor.
 2. Variáveis com prefixo `EXPO_PUBLIC_` são incorporadas ao aplicativo
     e não podem conter segredos. **Hoje não há variáveis `EXPO_PUBLIC_`
     no projeto.**
@@ -146,9 +154,10 @@ depende de funcionalidades e tecnologias adotadas.
 
 #### Situação atual do LiftRank — 2.1
 
-- **#1 Autenticação segura:** login local funciona, mas **não há**
-  verificação de e-mail, expiração/renovação de sessão nem bloqueio por
-  tentativas.
+- **#1 Autenticação segura:** login local funciona e a sessão é persistida no
+  `expo-secure-store` (S-20), mas **não há** verificação de e-mail,
+  expiração/renovação de sessão nem bloqueio por tentativas. Sem
+  backend/tokens, a sessão é só o vínculo local validado contra `users`.
 - **#2 Controle de acesso:** as consultas filtram por `user_id` no
   SQLite; como não há backend, não existe autorização imposta pelo
   servidor. O convidado usa `user_id = 1`.
@@ -242,7 +251,8 @@ dados de saúde de menores sem análise jurídica específica.
 **Hoje** não existe uma área "Configurações → Privacidade". O que existe:
 
 - Tela **Sobre** com link para a Política de Privacidade publicada.
-- **Sair da conta** (drawer), que apenas encerra a sessão local.
+- **Sair da conta** (drawer), que encerra a sessão local e remove o registro
+  do SecureStore.
 - **Alterar senha** (drawer), autenticada e exigindo a senha atual.
 - **Excluir conta** (drawer), com dupla confirmação, cascata no SQLite e
   limpeza da sessão.
@@ -362,8 +372,11 @@ momento de cada incidente.
 - Validação de formulário para experiência do usuário.
 - Dados locais em SQLite (`liftrank.db`), com migrações versionadas
   (`PRAGMA user_version`, hoje v5).
-- Sessão em `expo-sqlite/kv-store`.
-- Sem `expo-secure-store` instalado no momento.
+- Sessão no `expo-secure-store` (S-20): registro mínimo versionado
+  (`{ version, mode, userId? }`), restaurado e validado contra o SQLite na
+  abertura; sem tokens, refresh ou expiração. Na web (sem SecureStore), o
+  mesmo registro mínimo usa o `kv-store`.
+- A chave legada `liftrank:auth-session` do `kv-store` é migrada e removida.
 
 **Backend e banco (futuro, se necessário)**
 
@@ -514,7 +527,8 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [x] Identificar serviço de hospedagem e publicação. → Builds no EAS;
   sem backend hospedado; política no GitHub Pages.
 - [x] Identificar biblioteca e fluxo de autenticação. → Login local
-  (PBKDF2-HMAC-SHA256 + salt) em SQLite; sessão em `expo-sqlite/kv-store`.
+  (PBKDF2-HMAC-SHA256 + salt) em SQLite; sessão no `expo-secure-store`
+  (S-20).
 - [x] Identificar Expo Router ou React Navigation. → **Expo Router 58**
   (que usa React Navigation internamente).
 - [x] Identificar serviços externos e variáveis de ambiente. → Apenas a
@@ -547,10 +561,11 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [ ] Testar isolamento entre duas contas.
 
 > **Hoje:** cadastro, login, alteração de senha autenticada (exige a
-> senha atual), logout e exclusão de conta já existem; não há reset por
-> e-mail (o app é local). O hash usa PBKDF2-HMAC-SHA256 com 10 mil
-> iterações (S-07) e contas antigas migram no login. Faltam verificação de
-> e-mail, expiração de sessão e bloqueio por tentativas.
+> senha atual), logout, exclusão de conta e restauração de sessão via
+> SecureStore já existem; não há reset por e-mail (o app é local). O hash
+> usa PBKDF2-HMAC-SHA256 com 10 mil iterações (S-07) e contas antigas migram
+> no login. Faltam verificação de e-mail, expiração/renovação de sessão
+> (S-16) e bloqueio por tentativas.
 
 ### Fase 3 --- APIs e integridade
 
@@ -650,8 +665,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 ### Segurança
 
 - [~] Autenticação segura. → Login local com PBKDF2-HMAC-SHA256 + salt
-  (S-07); faltam verificação de e-mail, expiração de sessão e bloqueio
-  por tentativas.
+  (S-07) e sessão mínima persistida no `expo-secure-store` com restauração e
+  rotas protegidas (S-20), sem backend/tokens. Faltam verificação de e-mail,
+  expiração/renovação de sessão (S-16) e bloqueio por tentativas.
 - [~] RLS ou autorização equivalente em todas as tabelas/recursos
   expostos. → Hoje: filtro por `user_id` no SQLite; sem RLS.
 - [ ] Testes de isolamento entre usuários. (Não há testes específicos.)
@@ -757,7 +773,8 @@ A auditoria que este documento recomendava já foi feita. Resumo:
 ```text
 App (Expo SDK 58 + React Native 0.88 + Expo Router 58)
    ├── Dados ───────► SQLite local (liftrank.db, schema v5)
-   ├── Sessão ──────► expo-sqlite/kv-store (chave liftrank:auth-session)
+   ├── Sessão ──────► expo-secure-store
+   │                  (chave liftrank.auth-session.v1; fallback mínimo web no kv-store)
    └── Política ────► GitHub Pages (docs/privacidade.html)
 
 Backend: nenhum. Nuvem: nenhuma. Autenticação externa: nenhuma.
@@ -798,14 +815,15 @@ política de privacidade revisada com backup, exportação, exclusão, retençã
 LGPD e prazos de contato (S-04); página web de exclusão de conta publicada e
 linkada na política (S-06); hash de senha migrado para PBKDF2-HMAC-SHA256
 (10 mil iterações, `pbkdf2-sha256-v4`) com rehash transparente de contas
-v3/v2/v1/texto puro no login (S-07).
+v3/v2/v1/texto puro no login (S-07); sessão mínima migrada do `kv-store` para
+o `expo-secure-store`, com restauração na abertura, splash sem piscar o login,
+rotas protegidas e limpeza no logout (S-20).
 
 1. Preencher a Play Console (S-05, bloqueado por acesso), copiando a URL da
    página de exclusão; publicar Termos de Uso (S-08).
 2. Endurecer autenticação local (S-09 política de senha, S-15 bloqueio por
-   tentativas).
-3. Migrar a sessão para `expo-secure-store`, se aplicável.
-4. Só então avaliar backend/RLS/pagamentos/IA.
+   tentativas); S-16 (expiração de sessão/biometria) conforme prioridade.
+3. Só então avaliar backend/RLS/pagamentos/IA (S-23 e seguintes).
 
 **6. Testes necessários**
 

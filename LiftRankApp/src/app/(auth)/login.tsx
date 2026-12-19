@@ -36,7 +36,7 @@ export default function LoginScreen() {
       setLoading(false);
       return;
     }
-    useAuthStore.getState().setSession(res.user);
+    await useAuthStore.getState().signIn(res.user);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.replace('/');
   }
@@ -124,8 +124,8 @@ export default function LoginScreen() {
 
             <Pressable
               style={styles.guestButton}
-              onPress={() => {
-                useAuthStore.getState().clearSession();
+              onPress={async () => {
+                await useAuthStore.getState().enterGuestMode();
                 router.replace('/');
               }}>
               <ThemedText type="smallBold" style={{ color: theme.textSecondary, textAlign: 'center' }}>

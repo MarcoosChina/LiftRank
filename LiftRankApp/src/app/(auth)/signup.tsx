@@ -37,7 +37,11 @@ export default function SignupScreen() {
       setLoading(false);
       return;
     }
-    useAuthStore.getState().setSession({ id: res.userId, name, email });
+    await useAuthStore.getState().signIn({
+      id: res.userId,
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+    });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.replace('/');
   }

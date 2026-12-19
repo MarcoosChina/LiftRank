@@ -642,6 +642,80 @@ já que o `expo-crypto` do SDK 58 não tem PBKDF2 nativo.
 
 ---
 
+## Etapa 11 — Sessão persistente no SecureStore (S-20)
+
+**Período:** dezembro de 2026
+**Branch:** `feature/persistencia-sessao`
+**Commits:** `135a579` (código) + commit de documentação
+
+### 1. O problema
+
+A sessão era gravada pelo `zustand/middleware/persist` no
+`expo-sqlite/kv-store` (SQLite sem criptografia), incluindo nome e e-mail, e
+não havia estado de carregamento explícito. Na abertura, as rotas não eram
+protegidas por sessão e a splash escondia apenas quando as fontes
+carregavam; logout e exclusão não aguardavam a remoção da sessão. O LiftRank é
+local: não há backend, tokens, refresh nem expiração.
+
+### 2. A decisão
+
+- **SecureStore:** instalar `expo-secure-store` (`~58.0.4`) via
+  `npx expo install` e registrar o plugin no `app.json`.
+- **Registro mínimo e versionado:** conta
+  `{ version: 1, mode: 'account', userId }`; convidado
+  `{ version: 1, mode: 'guest' }`. Nenhuma senha, hash, nome, e-mail ou token
+  no armazenamento persistido; nome/e-mail vêm do SQLite após validar o
+  `userId` com `getUserById`.
+- **Persistência sempre ativa** para conta e convidado, sem checkbox; na web
+  (sem SecureStore), o mesmo registro mínimo usa o `kv-store`.
+- **Migração:** ler uma vez `liftrank:auth-session` do `kv-store`, validar a
+  conta no SQLite, gravar no SecureStore e remover a chave antiga; registros
+  inválidos são descartados.
+- **Restauração única:** `restoreAuthSession` idempotente com promessa
+  compartilhada; a splash permanece até fontes + SQLite + validação; falha de
+  leitura/validação ou conta inexistente leva ao login.
+- **Sem simular backend:** não há tokens, refresh ou expiração. S-16
+  (expiração/biometria) e S-23 (backend/RLS) continuam pendentes.
+
+### 3. O que foi entregue
+
+- `LiftRankApp/package.json`, `LiftRankApp/package-lock.json` e
+  `LiftRankApp/app.json`: `expo-secure-store` e plugin.
+- `LiftRankApp/src/store/auth-store.ts`: store explícito, parsers,
+  restauração/migração, `signIn`, `enterGuestMode` e `signOut`.
+- `LiftRankApp/src/db/repo.ts`: `getUserById`.
+- `LiftRankApp/src/app/_layout.tsx`: `SessionGate`, splash, `Stack.Protected`
+  e remontagem por sessão.
+- `LiftRankApp/src/app/(auth)/login.tsx`, `signup.tsx`,
+  `src/components/app-drawer.tsx` e `src/app/(tabs)/(main)/stats.tsx`: fluxos
+  aguardam as ações de sessão.
+- `LiftRankApp/src/store/auth-store.test.ts` (16 casos) e
+  `LiftRankApp/src/db/repo.test.ts` (6 casos de `getUserById`): 22 casos novos.
+- `backlog_seguranca.md` (S-20 concluído, progresso 7/27 e P2 1/8),
+  `IDEIAS_seguranca.md` e `backlog_mvp.md`: documentação coerente com o app
+  real.
+
+### 4. Como foi validado
+
+- `npx tsc --noEmit` → exit 0.
+- `npx expo lint` → exit 0.
+- `npx jest --ci` → 78/78 (6 suites).
+- **Pendências manuais no aparelho/Expo Go:** login → fechar app → reabrir
+  logado; reiniciar o celular; logout → login; troca de conta sem resíduos;
+  modo convidado persistente; splash sem piscar o login. Falha de internet
+  não se aplica à restauração local; falhas de SecureStore/SQLite e conta
+  inexistente foram cobertas em testes.
+
+### 5. Próximos passos
+
+1. Validar os cenários acima no aparelho/Expo Go.
+2. S-05: Play Console (bloqueado); S-08 (Termos de Uso) é o próximo
+   executável, seguido de S-09.
+3. S-16 (expiração/biometria) e S-23 (backend/RLS) permanecem futuros; nada
+   de tokens/refresh simulados.
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
@@ -664,6 +738,9 @@ já que o `expo-crypto` do SDK 58 não tem PBKDF2 nativo.
 | **PRAGMA foreign_keys** | Chave do SQLite que liga a checagem de chaves estrangeiras; vale por conexão. |
 | **KDF** | Função de derivação de chave; transforma a senha em hash devagar de propósito para dificultar ataques. |
 | **PBKDF2** | KDF lento com salt e muitas iterações (aqui, PBKDF2-HMAC-SHA256 com 10 mil iterações na v4; contas v3 com 50 mil e v2 com 210 mil migram no login). |
+| **SecureStore** | Armazenamento criptografado do Expo para dados sensíveis no aparelho; aqui guarda só o registro mínimo da sessão. |
+| **Splash Screen** | Tela de abertura nativa, mantida até fontes, banco e sessão estarem prontos. |
+| **Stack.Protected** | Guarda de rotas do Expo Router que redireciona quando o usuário não pode acessar o grupo. |
 
 ---
 

@@ -4,7 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { Suspense, useEffect } from 'react';
 import { ActivityIndicator } from 'react-native';
-import { SQLiteProvider } from 'expo-sqlite';
+import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -28,6 +28,7 @@ import { PressStart2P_400Regular } from '@expo-google-fonts/press-start-2p';
 import { ThemedView } from '@/components/themed-view';
 import { Colors, Fonts } from '@/constants/theme';
 import { migrateDbIfNeeded } from '@/db/migrate';
+import { restoreAuthSession, useAuthStore } from '@/store/auth-store';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -49,6 +50,50 @@ const navTheme = {
   },
 } as const;
 
+/** O app só abre em Hoje depois da hidratação/validação; o fallback fica durante a checagem. */
+export const unstable_settings = {
+  anchor: '(tabs)',
+};
+
+function RootNavigator() {
+  const status = useAuthStore((s) => s.status);
+  const userId = useAuthStore((s) => s.userId);
+  const canAccessApp = status === 'authenticated' || status === 'guest';
+  const canAccessAuth = status !== 'authenticated';
+  const sessionKey = status === 'authenticated' ? `account-${userId}` : status;
+
+  return (
+    <Stack key={sessionKey}>
+      <Stack.Protected guard={canAccessApp} redirectTo="/(auth)/login">
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      </Stack.Protected>
+      <Stack.Protected guard={canAccessAuth} redirectTo="/">
+        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+function SessionGate() {
+  const db = useSQLiteContext();
+  const status = useAuthStore((s) => s.status);
+
+  useEffect(() => {
+    void restoreAuthSession(db);
+  }, [db]);
+
+  useEffect(() => {
+    if (status !== 'loading') {
+      SplashScreen.hideAsync().catch((error) => {
+        if (__DEV__) console.warn('[root] falha ao esconder splash', error);
+      });
+    }
+  }, [status]);
+
+  if (status === 'loading') return null;
+  return <RootNavigator />;
+}
+
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     Oswald_500Medium,
@@ -62,12 +107,6 @@ export default function RootLayout() {
     JetBrainsMono_700Bold,
     PressStart2P_400Regular,
   });
-
-  useEffect(() => {
-    if (fontsLoaded) {
-      SplashScreen.hideAsync();
-    }
-  }, [fontsLoaded]);
 
   if (!fontsLoaded) {
     return null;
@@ -85,10 +124,7 @@ export default function RootLayout() {
             }>
             <ThemeProvider value={navTheme}>
               <StatusBar style="light" />
-              <Stack>
-                <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              </Stack>
+              <SessionGate />
             </ThemeProvider>
           </Suspense>
         </SQLiteProvider>

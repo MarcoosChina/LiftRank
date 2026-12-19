@@ -1,6 +1,7 @@
 import {
   computeWeeklySummary,
   findUnsavedWeekdays,
+  getUserById,
   planDiff,
   strToDate,
   todayStr,
@@ -187,5 +188,34 @@ describe('findUnsavedWeekdays', () => {
         ],
       ),
     ).toEqual([2, 3]);
+  });
+});
+
+describe('getUserById', () => {
+  it.each([0, -1, 1.5, Number.NaN])('recusa id inválido (%p) sem consultar o banco', async (id) => {
+    const getFirstAsync = jest.fn();
+    const db = { getFirstAsync } as never;
+
+    await expect(getUserById(db, id)).resolves.toBeNull();
+    expect(getFirstAsync).not.toHaveBeenCalled();
+  });
+
+  it('retorna os dados públicos da conta encontrada', async () => {
+    const user = { id: 2, name: 'Ana', email: 'ana@example.com' };
+    const getFirstAsync = jest.fn().mockResolvedValue(user);
+    const db = { getFirstAsync } as never;
+
+    await expect(getUserById(db, 2)).resolves.toEqual(user);
+    expect(getFirstAsync).toHaveBeenCalledWith(
+      'SELECT id, name, email FROM users WHERE id = ?',
+      2,
+    );
+  });
+
+  it('retorna null quando a conta não existe', async () => {
+    const getFirstAsync = jest.fn().mockResolvedValue(null);
+    const db = { getFirstAsync } as never;
+
+    await expect(getUserById(db, 99)).resolves.toBeNull();
   });
 });
