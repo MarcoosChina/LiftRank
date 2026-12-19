@@ -50,7 +50,7 @@ Este documento define o backlog priorizado para o desenvolvimento, testes e publ
 
 - **Prioridade:** High
 - **Status:** completed
-- **Descrição:** Conectar as telas de autenticação à API de backend, gerenciar tokens de acesso (JWT/Session) e implementar logout seguro.
+- **Descrição:** Originalmente previa API de backend e tokens de acesso (JWT/Session). No LiftRank real (offline, sem backend), foi implementado como autenticação e sessão **locais**: cadastro/login contra `users` no SQLite, sessão persistida e logout seguro. A persistência foi revisada no S-20 (`135a579`): registro mínimo versionado no `expo-secure-store` (fallback mínimo web no `kv-store`), restauração na abertura com splash, rotas protegidas e limpeza no logout; sem tokens, refresh ou expiração (S-23 pendente).
 - **Dependências:** T2.1, T1.3
 - **Critérios de Aceitação:** Usuário consegue se cadastrar, fazer login, manter sessão ativa e realizar logout com redirecionamento correto.
 - **Branch Sugerida:** `feature/integracao-auth`
@@ -274,14 +274,16 @@ Este documento define o backlog priorizado para o desenvolvimento, testes e publ
 - **Prioridade:** High
 - **Status:** completed
 - **Descrição:** Decisão registrada: conta **opcional** com convidado como padrão — dispensa credenciais de teste no Console da Play. Implementado:
-  - `src/store/auth-store.ts`: sessão persistida com `zustand/middleware/persist` sobre `expo-sqlite/kv-store` (`liftrank:auth-session`), sobrevivendo a reload do app.
-  - Convidado agora é `userId: null` (sem perfil fake id 1 salvo como sessão); o botão "Entrar sem conta" faz `clearSession()`.
-  - `src/app/(auth)/login.tsx`: subtítulo sem "sincronizar" (não existe mais sync), aviso de "conta apenas neste dispositivo", link "Esqueceu a senha?" agora leva ao fluxo real de redefinição (T7.2).
-  - `src/app/(auth)/signup.tsx`: aviso de "conta apenas neste dispositivo".
+  - `src/store/auth-store.ts`: sessão persistida no `expo-secure-store` (S-20, `135a579`) com registro mínimo versionado — conta `{ version: 1, mode: 'account', userId }`, convidado `{ version: 1, mode: 'guest' }` — sem senha, hash, nome ou e-mail; nome/e-mail são recarregados do SQLite após validar a conta. A chave antiga `liftrank:auth-session` do `kv-store` é migrada e removida; na web, sem SecureStore, o mesmo registro mínimo usa `kv-store`. (A persistência inicial em `kv-store` foi substituída pelo S-20.)
+  - Restauração na abertura aguarda a splash, valida a conta no SQLite e é deduplicada; registro ausente/corrompido ou conta inexistente leva ao login. `(tabs)` e `(auth)` usam `Stack.Protected` e a Stack é remontada por sessão.
+  - Convidado agora é `userId: null` (sem perfil fake id 1 salvo como sessão); o botão "Entrar sem conta" usa `enterGuestMode()` e persiste o modo convidado.
+  - Logout e exclusão de conta aguardam `signOut()`, limpam o estado em memória e removem SecureStore/chave antiga.
+  - `src/app/(auth)/login.tsx`: subtítulo sem "sincronizar" (não existe mais sync), aviso de "conta apenas neste dispositivo", link "Esqueceu a senha?" agora leva ao fluxo real de redefinição (T7.2); login aguarda `signIn`.
+  - `src/app/(auth)/signup.tsx`: aviso de "conta apenas neste dispositivo" e cadastro aguarda `signIn` com nome/e-mail normalizados.
   - `src/app/(tabs)/stats.tsx` e `src/app/(tabs)/index.tsx`: botão de settings adapta — "Sair da Conta (Logout)" quando logado, "Entrar ou criar conta" quando convidado.
-  - Nenhuma tela bloqueia o uso sem conta; o app continua abrindo direto em `(tabs)`.
+  - Nenhuma tela bloqueia o uso sem conta; o app continua abrindo direto em `(tabs)` para convidado e conta logada, e vai ao login quando não há sessão. Sem backend, tokens, refresh ou expiração (S-16 e S-23 pendentes).
 - **Dependências:** T2.1, T2.2
-- **Critérios de Aceitação:** Decisão registrada explicitamente no backlog; opcional, nenhuma tela bloqueia o uso sem conta e o convidado funciona; sessão persiste a reload; `tsc`, `lint` e `jest` verdes.
+- **Critérios de Aceitação:** Decisão registrada explicitamente no backlog; opcional, nenhuma tela bloqueia o uso sem conta e o convidado funciona; sessão persiste a fechamento/reinício via SecureStore; logout remove credenciais; troca de conta não reaproveita dados; `tsc`, `lint` e `jest` verdes. Falta validação manual no aparelho/Expo Go.
 - **Branch Sugerida:** `chore/modelo-de-conta`
 
 ---

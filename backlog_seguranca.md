@@ -3,7 +3,7 @@
 ## LiftRank — Backlog de segurança e privacidade
 
 **Criado em:** 16/12/2026\
-**Atualizado em:** 16/12/2026\
+**Atualizado em:** 18/12/2026\
 **Origem:** `IDEIAS_seguranca.md` (plano) + auditoria do código\
 **Objetivo:** transformar o plano em tarefas executáveis, com urgência,
 status e critério de conclusão.
@@ -20,7 +20,8 @@ status e critério de conclusão.
 > respostas estão preparadas no item S-05 abaixo, a política está publicada
 > e a página web de exclusão já está no ar. Enquanto o Console não estiver
 > disponível, o próximo item executável é **S-08 — Publicar Termos de Uso**
-> (`P1`, `S`), seguido de **S-09 — Endurecer a política de senha**.
+> (`P1`, `S`), seguido de **S-09 — Endurecer a política de senha**. A sessão
+> já está persistida no SecureStore (S-20).
 
 ## Como ler
 
@@ -38,9 +39,9 @@ status e critério de conclusão.
 |---|---|---|
 | P0 | 5 | 6 |
 | P1 | 1 | 8 |
-| P2 | 0 | 8 |
+| P2 | 1 | 8 |
 | P3 | 0 | 5 |
-| **Geral** | **6** | **27** |
+| **Geral** | **7** | **27** |
 
 ## Índice
 
@@ -65,7 +66,7 @@ status e critério de conclusão.
 | **S-17** | Mapa de dados LGPD formal | P2 | M | ⏳ |
 | **S-18** | Definir retenção e descarte | P2 | S | ⏳ |
 | **S-19** | Procedimento de resposta a incidentes | P2 | S | ⏳ |
-| **S-20** | Migrar a sessão para `expo-secure-store` | P2 | S | ⏳ |
+| **S-20** | Migrar a sessão para `expo-secure-store` | P2 | S | ✅ feito (`135a579`) |
 | **S-21** | Remover a coluna legada `password` | P2 | S | ⏳ |
 | **S-22** | Avaliar criptografia do SQLite (SQLCipher) | P2 | L | ⏳ |
 | **S-23** | Backend e sincronização (Supabase + RLS) | P3 | L | ⏳ |
@@ -367,11 +368,55 @@ status e critério de conclusão.
     avaliação, correção e comunicação à ANPD quando aplicável.
   - **Pronto quando:** documento acessível ao mantenedor.
 
-- [ ] **S-20 · Migrar a sessão para `expo-secure-store`** · `P2` · `S` (condicional)
-  - **Por quê:** hoje a sessão guarda apenas id/nome/e-mail, sem token.
-    Só faz sentido se surgir credencial sensível.
-  - **Pronto quando:** decisão registrada; se implementado, restauração
-    de sessão testada.
+- [x] **S-20 · Migrar a sessão para `expo-secure-store`** · `P2` · `S` · ✅
+  - **Por quê:** a sessão era persistida pelo `zustand/middleware/persist` no
+    `expo-sqlite/kv-store` (SQLite sem criptografia) com nome/e-mail, sem
+    restauração explícita nem splash aguardando a validação. O app é local e
+    não tem tokens, backend, expiração ou renovação de sessão (S-16 e S-23
+    seguem pendentes).
+  - **O que foi feito:**
+    - `npx expo install expo-secure-store` (`~58.0.4`), com o plugin
+      `expo-secure-store` em `LiftRankApp/app.json`.
+    - `src/store/auth-store.ts` reescrito: estado explícito
+      `loading | unauthenticated | authenticated | guest`; registro mínimo
+      versionado no SecureStore — conta
+      `{ version: 1, mode: 'account', userId }` e convidado
+      `{ version: 1, mode: 'guest' }` — sem senha, hash, nome ou e-mail. O
+      nome/e-mail são carregados do SQLite após validar o `userId` com
+      `getUserById` (`src/db/repo.ts`). Na web, sem SecureStore, o mesmo
+      registro mínimo usa o `kv-store` como fallback.
+    - Migração da chave antiga `liftrank:auth-session` do `kv-store`: só
+      restaura após validar a conta no SQLite, grava o formato novo no
+      SecureStore e remove a chave antiga; sessão antiga inválida ou
+      corrompida também é removida. Registro seguro corrompido, versão
+      desconhecida, conta inexistente ou falha de leitura/validação → limpa e
+      volta ao login.
+    - `restoreAuthSession(db)` é idempotente e compartilha uma única promessa
+      em chamadas concorrentes, evitando leituras/validações duplicadas.
+    - `src/app/_layout.tsx`: splash mantida até fontes + migração do SQLite +
+      restauração; `Stack.Protected` bloqueia `(tabs)` sem sessão
+      (redireciona ao login) e `(auth)` para conta autenticada (redireciona a
+      `/`); `key` por sessão remonta as telas na troca de conta. Convidado
+      acessa tabs e também o login/cadastro para entrar numa conta.
+    - `login.tsx`, `signup.tsx`, `app-drawer.tsx` (logout e exclusão) e
+      `stats.tsx` aguardam `signIn`, `enterGuestMode` ou `signOut`; logout
+      limpa o estado em memória e remove SecureStore e chave antiga. Sem
+      cache global de consultas, as telas privadas são desmontadas ao sair.
+    - `src/store/auth-store.test.ts` (16 casos) e testes de `getUserById` em
+      `src/db/repo.test.ts` (6 casos): persistência mínima, restauração de
+      conta/convidado, sessão ausente/corrompida/conta inexistente, falhas de
+      SecureStore/SQLite, migração legada, concorrência, logout e falha de
+      gravação.
+  - **Decisão registrada:** persistência sempre ativa para conta e convidado
+    (sem checkbox); validação local contra `users`; nenhum token, refresh ou
+    expiração simulados. S-16 (expiração/biometria) e S-23 (backend/RLS)
+    continuam pendentes.
+  - **Feito em:** `135a579` (branch `feature/persistencia-sessao`).
+  - **Pronto quando:** a sessão sobrevive a fechar o app/reiniciar o aparelho,
+    o logout remove as credenciais e a troca de conta isola os dados. →
+    Coberto por `tsc`, lint e 78 testes unitários; **falta validação manual no
+    aparelho/Expo Go** (fechar/reabrir, reiniciar, logout, troca de conta,
+    convidado e splash sem piscar o login).
 
 - [ ] **S-21 · Remover a coluna legada `password`** · `P2` · `S`
   - **O que fazer:** migração v6 removendo a coluna, após confirmar que
@@ -468,7 +513,7 @@ enquanto a arquitetura não mudar:
 1. **Fechar o risco de dados na nuvem:** S-01 ✅ → S-04 ✅.
 2. **Fechar os fluxos de conta:** S-02 ✅ → S-03 ✅ → S-06 ✅.
 3. **Preparar a loja:** S-05 (⛔ bloqueado pelo acesso ao Play Console; URL de exclusão já publicada).
-4. **Endurecer:** S-07 ✅ → S-09 (próximo executável) → S-10 → S-11 → S-12 → S-13 → S-14.
+4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 (próximo executável) → S-10 → S-11 → S-12 → S-13 → S-14.
 5. **Publicar:** S-08 (Termos, executável já) pode entrar junto com o primeiro release.
 6. **Depois do lançamento:** P2 e P3 conforme prioridade de produto.
 
@@ -503,3 +548,4 @@ Uma tarefa só fecha quando:
 | 16/12/2026 | S-07 concluído (`620670b`): senhas novas em PBKDF2-HMAC-SHA256 e rehash transparente de contas legadas no login; 52 testes passando; próximo executável é S-08. |
 | 16/12/2026 | Ajuste de desempenho do S-07 (`9153fc1`): custo reduzido para 50 mil iterações (`pbkdf2-sha256-v3`), contas v2 continuam válidas e migram no login; telas de login/cadastro com estado de carregamento; 54 testes passando. |
 | 16/12/2026 | Novo ajuste de custo do S-07 (`8a458b9`): `pbkdf2-sha256-v4` com 10 mil iterações; contas v3/v2/v1 migram no login; 56 testes passando. |
+| 18/12/2026 | S-20 concluído (`135a579`): sessão mínima versionada no `expo-secure-store` (conta só `userId`; convidado só modo), migração/remoção do `kv-store`, restauração única validada no SQLite, splash sem piscar login, `Stack.Protected` e limpeza no logout; 78 testes passando; próximo executável é S-08. |
