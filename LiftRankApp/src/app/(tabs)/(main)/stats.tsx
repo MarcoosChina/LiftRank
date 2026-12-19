@@ -372,9 +372,8 @@ export default function StatsScreen() {
         {userId !== null ? (
           <Pressable
             style={styles.secondaryButton}
-            onPress={() => {
-              useAuthStore.getState().clearSession();
-              router.replace('/(auth)/login');
+            onPress={async () => {
+              await useAuthStore.getState().signOut();
             }}>
             <ThemedText type="smallBold" style={[styles.secondaryButtonText, styles.dangerText]}>
               Sair da Conta (Logout)

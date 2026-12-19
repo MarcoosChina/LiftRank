@@ -65,6 +65,12 @@ export interface User {
   email: string;
 }
 
+/** Busca os dados públicos da conta para validar/restaurar a sessão local. */
+export async function getUserById(db: SQLiteDatabase, userId: number): Promise<User | null> {
+  if (!Number.isInteger(userId) || userId <= 0) return null;
+  return db.getFirstAsync<User>('SELECT id, name, email FROM users WHERE id = ?', userId);
+}
+
 export function todayStr(date = new Date()) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');

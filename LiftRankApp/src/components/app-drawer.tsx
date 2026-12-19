@@ -12,7 +12,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ARCADE_COLORS, Fonts, Spacing } from '@/constants/theme';
 import { deleteUser, getStats } from '@/db/repo';
 import { formatNumber } from '@/hooks/use-query';
-import { clearAuthSession, useAuthStore } from '@/store/auth-store';
+import { useAuthStore } from '@/store/auth-store';
 import { APP_VERSION, openFeedback, openPrivacyPolicy } from '@/utils/app-links';
 
 function DrawerRow({
@@ -102,11 +102,10 @@ export function AppDrawer({ navigation }: DrawerContentComponentProps) {
     router.replace('/(auth)/login');
   }
 
-  function handleLogout() {
+  async function handleLogout() {
     setConfirmLogout(false);
-    clearAuthSession();
     navigation.closeDrawer();
-    router.replace('/(auth)/login');
+    await useAuthStore.getState().signOut();
   }
 
   async function handleDeleteAccount() {
@@ -123,10 +122,9 @@ export function AppDrawer({ navigation }: DrawerContentComponentProps) {
         );
         return;
       }
-      clearAuthSession();
       setDeleteStep(0);
       navigation.closeDrawer();
-      router.replace('/(auth)/login');
+      await useAuthStore.getState().signOut();
     } finally {
       deletingRef.current = false;
     }
