@@ -42,6 +42,32 @@ describe('changePassword', () => {
     expect(runAsync).not.toHaveBeenCalled();
   });
 
+  it('recusa nova senha curta antes de consultar o banco', async () => {
+    const { db, getFirstAsync, runAsync } = makeDb(null);
+
+    const result = await changePassword(db, 7, 'atual', 'curta');
+
+    expect(result).toEqual({
+      success: false,
+      error: 'A senha precisa ter ao menos 8 caracteres.',
+    });
+    expect(getFirstAsync).not.toHaveBeenCalled();
+    expect(runAsync).not.toHaveBeenCalled();
+  });
+
+  it('recusa nova senha óbvia antes de consultar o banco', async () => {
+    const { db, getFirstAsync, runAsync } = makeDb(null);
+
+    const result = await changePassword(db, 7, 'atual', '12345678');
+
+    expect(result).toEqual({
+      success: false,
+      error: 'Essa senha é muito comum ou previsível. Escolha outra.',
+    });
+    expect(getFirstAsync).not.toHaveBeenCalled();
+    expect(runAsync).not.toHaveBeenCalled();
+  });
+
   it('informa quando a conta não existe', async () => {
     const { db, runAsync } = makeDb(null);
 

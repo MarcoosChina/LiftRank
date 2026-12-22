@@ -4,6 +4,7 @@ import {
   constantTimeEquals,
   hashPassword,
   PASSWORD_ALGO,
+  validatePassword,
   verifyPassword,
 } from './password';
 
@@ -547,6 +548,10 @@ export async function registerUser(
   password: string,
 ): Promise<{ success: boolean; error?: string; userId?: number }> {
   try {
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      return { success: false, error: passwordError };
+    }
     const existing = await db.getFirstAsync<{ id: number }>('SELECT id FROM users WHERE email = ? COLLATE NOCASE', email.trim());
     if (existing) {
       return { success: false, error: 'E-mail já cadastrado.' };
@@ -669,6 +674,10 @@ export async function changePassword(
   try {
     if (!Number.isInteger(userId) || userId <= 0) {
       return { success: false, error: 'Conta inválida.' };
+    }
+    const passwordError = validatePassword(newPassword);
+    if (passwordError) {
+      return { success: false, error: passwordError };
     }
     const user = await db.getFirstAsync<StoredCredentials>(
       `SELECT password, password_hash, password_salt, password_algo

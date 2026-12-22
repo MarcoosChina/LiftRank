@@ -17,6 +17,7 @@
 - [Etapa 10 — PBKDF2 para 10 mil iterações (S-07)](#etapa-10--pbkdf2-para-10-mil-iterações-s-07)
 - [Etapa 11 — Sessão persistente no SecureStore (S-20)](#etapa-11--sessão-persistente-no-securestore-s-20)
 - [Etapa 12 — Termos de Uso publicados (S-08)](#etapa-12--termos-de-uso-publicados-s-08)
+- [Etapa 13 — Política de senha endurecida (S-09)](#etapa-13--política-de-senha-endurecida-s-09)
 
 ---
 
@@ -779,13 +780,80 @@ clínica. O item S-08 do backlog era o próximo executável depois do S-20.
 
 ---
 
+## Etapa 13 — Política de senha endurecida (S-09)
+
+**Período:** dezembro de 2026
+**Branch:** `feature/politica-senha`
+**Commits:** `ff7795e` (código e testes) + commit de documentação
+
+### 1. O problema
+
+O cadastro aceitava qualquer senha não vazia e a troca de senha aceitava
+apenas 6 caracteres. Faltava uma política mínima centralizada para reduzir
+senhas fracas. O reset local sem prova de posse já havia sido removido no
+S-03, então a política se aplica ao cadastro e à alteração de senha, sem
+bloquear contas antigas.
+
+### 2. A decisão
+
+- **Mínimo de 8 caracteres:** `PASSWORD_MIN_LENGTH = 8` e
+  `validatePassword()` centralizados em `src/db/password.ts`.
+- **Bloqueio de senhas comuns/óbvias:** lista em português/inglês, repetição
+  de um único caractere e sequências óbvias (dígitos, alfabeto e teclado,
+  também invertidas).
+- **Cadastro e troca:** `registerUser` e `changePassword` validam antes de
+  acessar o banco; as telas usam a mesma função e mostram “Mínimo 8
+  caracteres”.
+- **Login preservado:** `loginUser` não aplica a política para não bloquear
+  contas legadas com senha curta; elas continuam entrando e migram de hash no
+  próximo login.
+- **Documentos públicos:** Política de Privacidade e Termos de Uso passam a
+  informar o mínimo de 8 caracteres e o bloqueio de senhas óbvias, mantendo a
+  data de atualização em 21/12/2026.
+
+### 3. O que foi entregue
+
+- `LiftRankApp/src/db/password.ts`: `PASSWORD_MIN_LENGTH`, lista de senhas
+  comuns, sequências óbvias e `validatePassword()`.
+- `LiftRankApp/src/db/repo.ts`: validação em `registerUser` e
+  `changePassword`.
+- `LiftRankApp/src/app/(auth)/signup.tsx` e
+  `LiftRankApp/src/app/(tabs)/alterar-senha.tsx`: validação compartilhada e
+  placeholder atualizado.
+- `LiftRankApp/src/db/password-policy.test.ts` e `register-user.test.ts`
+  (novos); casos adicionados em `change-password.test.ts` e
+  `login-user.test.ts`.
+- `docs/privacidade.html` e `docs/termos.html`: política de senha
+  documentada.
+- `backlog_seguranca.md` (S-09 concluído, progresso 9/27 e P1 3/8, próximo
+  executável S-10), `IDEIAS_seguranca.md`, `backlog_mvp.md` (descrição do
+  T7.2 corrigida) e este histórico.
+
+### 4. Como foi validado
+
+- `npx tsc --noEmit` → exit 0.
+- `npx expo lint` → exit 0.
+- `npx jest --ci` → 103/103 (8 suites).
+- **Pendência manual:** validar no aparelho/Expo Go a recusa de senha
+  curta/óbvia no cadastro e na troca, e o login de conta antiga com senha
+  curta.
+
+### 5. Próximos passos
+
+1. Validar os fluxos de senha no aparelho/Expo Go.
+2. S-05: Play Console (bloqueado pelo acesso).
+3. Próximo item executável: S-10 (testes de exclusão de conta), seguido de
+   S-11 (isolamento entre contas).
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
-4. **Validação:** tipos, lint, 56 testes e export.
-5. **Próximo passo:** preencher o Play Console (S-05), endurecer a política de senha (S-09) e lançar.
+4. **Validação:** tipos, lint e 103 testes (8 suites).
+5. **Próximo passo:** preencher o Play Console (S-05), concluir os testes de exclusão e isolamento (S-10/S-11) e lançar.
 
 ## Glossário rápido
 

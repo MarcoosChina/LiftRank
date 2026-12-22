@@ -255,9 +255,9 @@ Este documento define o backlog priorizado para o desenvolvimento, testes e publ
 
 - **Prioridade:** High
 - **Status:** completed
-- **Descrição:** `forgot-password.tsx` exibia “Enviamos instruções de recuperação para …” sem enviar nada, pois não existe backend. Implementada a opção (b): recuperação local honesta. A tela agora explica que a conta fica apenas no dispositivo (sem envio de e-mail) e permite redefinir a senha confirmando o e-mail cadastrado + nova senha + confirmação (mínimo 6 caracteres), chamando `resetPassword` em `repo.ts`, que grava hash/salt/algo e limpa a coluna legada `password`. O texto de sucesso passou a ser “Senha redefinida neste dispositivo. Entre com a nova senha para acessar sua conta.” — nada de mensagem falsa de e-mail enviado.
+- **Descrição:** `forgot-password.tsx` exibia “Enviamos instruções de recuperação para …” sem enviar nada, pois não existe backend. O fluxo falso foi substituído por uma tela honesta: explica que a conta fica apenas no dispositivo, que não há recuperação por e-mail nem redefinição local sem prova de posse (o `resetPassword` foi removido no S-03), indica o caminho autenticado **Alterar senha** (que exige a senha atual) e oferece contato com o suporte. Nenhuma mensagem de sucesso falsa é exibida.
 - **Dependências:** T7.1
-- **Critérios de Aceitação:** Nenhuma mensagem de sucesso falsa na interface; fluxo acessível a partir do login (quando aplicável); textos explícitos sobre armazenamento local; `tsc`, `lint` e `jest` verdes.
+- **Critérios de Aceitação:** Nenhuma mensagem de sucesso falsa na interface; fluxo acessível a partir do login; textos explícitos sobre armazenamento local e ausência de recuperação por e-mail; `tsc`, `lint` e `jest` verdes.
 - **Branch Sugerida:** `fix/auth-recuperacao-senha`
 
 ### - [x] **T7.3: Remover Código Morto de Sincronização Cloud**

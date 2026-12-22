@@ -43,6 +43,85 @@ export const LEGACY_PBKDF2_V2_ITERATIONS = 210_000;
 /** Tempo máximo de trabalho síncrono antes de devolver o controle à interface. */
 export const PBKDF2_ASYNC_TICK = 50;
 
+/** Tamanho mínimo para novas senhas (cadastro e alteração). */
+export const PASSWORD_MIN_LENGTH = 8;
+
+/** Senhas comuns ou óbvias bloqueadas ao criar ou trocar a senha. */
+const OBVIOUS_PASSWORDS = new Set([
+  '12345678',
+  '123456789',
+  '1234567890',
+  '87654321',
+  '11111111',
+  '00000000',
+  'password',
+  'password1',
+  'password123',
+  'senha123',
+  'senha1234',
+  'senha12345',
+  'qwertyui',
+  'qwertyuiop',
+  'qwerty123',
+  'asdfghjk',
+  'asdfghjkl',
+  'zxcvbnm',
+  'zxcvbnm1',
+  'abcdefgh',
+  'abcd1234',
+  'letmein1',
+  'admin123',
+  'bemvindo',
+  'bemvindo1',
+  'liftrank',
+  'liftrank1',
+  'liftrank123',
+  'treino123',
+  'academia',
+  'academia1',
+  'musculacao',
+  'brasil123',
+  'mudar123',
+  'iloveyou',
+]);
+
+const OBVIOUS_SEQUENCES = [
+  '0123456789',
+  'abcdefghijklmnopqrstuvwxyz',
+  'qwertyuiop',
+  'asdfghjkl',
+  'zxcvbnm',
+];
+
+function isObviousPassword(password: string): boolean {
+  const normalized = password.trim().toLowerCase();
+  if (OBVIOUS_PASSWORDS.has(normalized)) {
+    return true;
+  }
+  if (/^(.)\1+$/.test(normalized)) {
+    return true;
+  }
+  return OBVIOUS_SEQUENCES.some((sequence) => {
+    const reversed = [...sequence].reverse().join('');
+    return normalized === sequence || normalized === reversed;
+  });
+}
+
+/**
+ * Valida uma nova senha (cadastro e troca). Retorna a mensagem de erro ou
+ * `null`. O login não aplica esta regra para não bloquear contas antigas com
+ * senha curta; elas continuam válidas e migram de hash no próximo login.
+ */
+export function validatePassword(password: string): string | null {
+  if (password.trim().length < PASSWORD_MIN_LENGTH) {
+    return `A senha precisa ter ao menos ${PASSWORD_MIN_LENGTH} caracteres.`;
+  }
+  if (isObviousPassword(password)) {
+    return 'Essa senha é muito comum ou previsível. Escolha outra.';
+  }
+  return null;
+}
+
 export interface PasswordHash {
   hash: string;
   salt: string;
