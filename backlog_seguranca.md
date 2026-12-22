@@ -3,7 +3,7 @@
 ## LiftRank — Backlog de segurança e privacidade
 
 **Criado em:** 16/12/2026\
-**Atualizado em:** 18/12/2026\
+**Atualizado em:** 21/12/2026\
 **Origem:** `IDEIAS_seguranca.md` (plano) + auditoria do código\
 **Objetivo:** transformar o plano em tarefas executáveis, com urgência,
 status e critério de conclusão.
@@ -19,9 +19,10 @@ status e critério de conclusão.
 > Motivo: depende do seu acesso ao Play Console e do AAB de produção. As
 > respostas estão preparadas no item S-05 abaixo, a política está publicada
 > e a página web de exclusão já está no ar. Enquanto o Console não estiver
-> disponível, o próximo item executável é **S-08 — Publicar Termos de Uso**
-> (`P1`, `S`), seguido de **S-09 — Endurecer a política de senha**. A sessão
-> já está persistida no SecureStore (S-20).
+> disponível, o próximo item executável é **S-09 — Endurecer a política de
+> senha** (`P1`, `S`), seguido de **S-10 — Testes de exclusão de conta**.
+> Os Termos de Uso já foram publicados e linkados no app (S-08), e a sessão
+> está persistida no SecureStore (S-20).
 
 ## Como ler
 
@@ -38,10 +39,10 @@ status e critério de conclusão.
 | Urgência | Feitos | Total |
 |---|---|---|
 | P0 | 5 | 6 |
-| P1 | 1 | 8 |
+| P1 | 2 | 8 |
 | P2 | 1 | 8 |
 | P3 | 0 | 5 |
-| **Geral** | **7** | **27** |
+| **Geral** | **8** | **27** |
 
 ## Índice
 
@@ -54,7 +55,7 @@ status e critério de conclusão.
 | **S-05** | Preencher "Segurança dos dados" no Play Console | P0 | S | ⛔ bloqueado (Play Console) |
 | **S-06** | Definir o enquadramento da exclusão de conta | P0 | S/M | ✅ feito (`9801f0a`) |
 | **S-07** | Migrar o hash de senha para um KDF lento | P1 | M | ✅ feito (`620670b`, ajustes `9153fc1`, `8a458b9`) |
-| **S-08** | Publicar Termos de Uso | P1 | S | ⏳ |
+| **S-08** | Publicar Termos de Uso | P1 | S | ✅ feito (`f9c89e7`) |
 | **S-09** | Endurecer a política de senha | P1 | S | ⏳ |
 | **S-10** | Testes de exclusão de conta | P1 | S | ⏳ |
 | **S-11** | Testes de isolamento entre contas | P1 | S | ⏳ |
@@ -288,12 +289,33 @@ status e critério de conclusão.
     testes passam; **falta validar visualmente no aparelho/Expo Go** o
     login de uma conta existente e o tempo do KDF (pendência manual).
 
-- [ ] **S-08 · Publicar Termos de Uso** · `P1` · `S`
+- [x] **S-08 · Publicar Termos de Uso** · `P1` · `S` · ✅
   - **Por quê:** define regras, limites de responsabilidade e deixa claro
     que XP/nível são gamificação, não medida clínica.
-  - **O que fazer:** criar `docs/termos.html` no mesmo modelo da política
-    e adicionar link na tela Sobre.
-  - **Pronto quando:** página no ar e acessível no app.
+  - **O que foi feito:**
+    - `docs/termos.html` no mesmo visual da Política de Privacidade, com
+      aceitação, descrição do app local/offline, saúde e gamificação, conta
+      e modo convidado (sem recuperação de senha por e-mail), uso adequado,
+      dados/backup/exclusão (links para a política e para a página de
+      exclusão), disponibilidade e alterações do app, limitação de
+      responsabilidade sem afastar direitos do CDC/LGPD, propriedade
+      intelectual, encerramento, alterações dos Termos, legislação e
+      contato.
+    - `TERMS_URL` e `openTermsOfUse()` em
+      `LiftRankApp/src/utils/app-links.ts`, apontando para
+      `https://marcooschina.github.io/LiftRank/termos.html`.
+    - Botão **TERMOS DE USO** na tela Sobre, ao lado da Política de
+      Privacidade.
+    - Link para os Termos no rodapé de `docs/privacidade.html`.
+  - **Decisão registrada:** os Termos descrevem o app real (sem backend,
+    sem nuvem, sem pagamentos/assinaturas nesta versão e sem recuperação
+    de senha) e não prometem disponibilidade ininterrupta nem excluem
+    direitos do consumidor.
+  - **Feito em:** `f9c89e7` (branch `feature/termos-de-uso`).
+  - **Pronto quando:** página no ar e acessível no app. → HTML validado,
+    `tsc`, lint e 78 testes passam; a publicação ocorre pelo GitHub Pages
+    com o merge na `main`, e a URL/botão devem ser conferidos no aparelho
+    após o push.
 
 - [ ] **S-09 · Endurecer a política de senha** · `P1` · `S`
   - **Por quê:** o cadastro aceita qualquer senha não vazia e o reset
@@ -514,7 +536,7 @@ enquanto a arquitetura não mudar:
 2. **Fechar os fluxos de conta:** S-02 ✅ → S-03 ✅ → S-06 ✅.
 3. **Preparar a loja:** S-05 (⛔ bloqueado pelo acesso ao Play Console; URL de exclusão já publicada).
 4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 (próximo executável) → S-10 → S-11 → S-12 → S-13 → S-14.
-5. **Publicar:** S-08 (Termos, executável já) pode entrar junto com o primeiro release.
+5. **Publicar:** S-08 ✅ (Termos publicados e linkados no app; conferir a URL após o push).
 6. **Depois do lançamento:** P2 e P3 conforme prioridade de produto.
 
 ## Como atualizar este backlog
@@ -549,3 +571,4 @@ Uma tarefa só fecha quando:
 | 16/12/2026 | Ajuste de desempenho do S-07 (`9153fc1`): custo reduzido para 50 mil iterações (`pbkdf2-sha256-v3`), contas v2 continuam válidas e migram no login; telas de login/cadastro com estado de carregamento; 54 testes passando. |
 | 16/12/2026 | Novo ajuste de custo do S-07 (`8a458b9`): `pbkdf2-sha256-v4` com 10 mil iterações; contas v3/v2/v1 migram no login; 56 testes passando. |
 | 18/12/2026 | S-20 concluído (`135a579`): sessão mínima versionada no `expo-secure-store` (conta só `userId`; convidado só modo), migração/remoção do `kv-store`, restauração única validada no SQLite, splash sem piscar login, `Stack.Protected` e limpeza no logout; 78 testes passando; próximo executável é S-08. |
+| 21/12/2026 | S-08 concluído (`f9c89e7`): Termos de Uso publicados em `docs/termos.html`, link no rodapé da política e botão na tela Sobre; 78 testes passando; próximo executável é S-09. |

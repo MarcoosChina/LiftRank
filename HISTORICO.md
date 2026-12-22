@@ -15,6 +15,8 @@
 - [Etapa 08 — KDF lento para senhas (S-07)](#etapa-08--kdf-lento-para-senhas-s-07)
 - [Etapa 09 — Ajuste de desempenho do login (S-07)](#etapa-09--ajuste-de-desempenho-do-login-s-07)
 - [Etapa 10 — PBKDF2 para 10 mil iterações (S-07)](#etapa-10--pbkdf2-para-10-mil-iterações-s-07)
+- [Etapa 11 — Sessão persistente no SecureStore (S-20)](#etapa-11--sessão-persistente-no-securestore-s-20)
+- [Etapa 12 — Termos de Uso publicados (S-08)](#etapa-12--termos-de-uso-publicados-s-08)
 
 ---
 
@@ -716,13 +718,74 @@ local: não há backend, tokens, refresh nem expiração.
 
 ---
 
+## Etapa 12 — Termos de Uso publicados (S-08)
+
+**Período:** dezembro de 2026
+**Branch:** `feature/termos-de-uso`
+**Commits:** `f9c89e7` (código e página) + commit de documentação
+
+### 1. O problema
+
+O app já tinha Política de Privacidade e página de exclusão de conta, mas não
+tinha Termos de Uso. Faltava deixar explícitas as regras de uso, os limites de
+responsabilidade e que XP, níveis e conquistas são gamificação, não medida
+clínica. O item S-08 do backlog era o próximo executável depois do S-20.
+
+### 2. A decisão
+
+- **Página estática no GitHub Pages:** criar `docs/termos.html` no mesmo
+  visual e estrutura de `docs/privacidade.html`, sem depender do app.
+- **Conteúdo fiel ao app real:** app local/offline, modo convidado, conta
+  local sem recuperação de senha por e-mail, exportação manual sob
+  responsabilidade do usuário, exclusão definitiva, ausência de backend,
+  nuvem, anúncios, analytics e pagamentos nesta versão.
+- **Saúde e gamificação:** o LiftRank é diário de treinos; não substitui
+  orientação profissional e o uso de cargas/equipamentos é responsabilidade
+  do usuário.
+- **Direitos preservados:** a limitação de responsabilidade não afasta o
+  Código de Defesa do Consumidor nem a LGPD.
+- **Acesso pelo app:** constante `TERMS_URL` e função `openTermsOfUse()` em
+  `src/utils/app-links.ts`; botão **TERMOS DE USO** na tela Sobre e link no
+  rodapé da Política de Privacidade.
+
+### 3. O que foi entregue
+
+- `docs/termos.html`: Termos de Uso em 11 seções, com links para a Política
+  de Privacidade e para a página de exclusão de conta.
+- `docs/privacidade.html`: link para os Termos no rodapé.
+- `LiftRankApp/src/utils/app-links.ts`: `TERMS_URL` e `openTermsOfUse()`.
+- `LiftRankApp/src/app/(tabs)/sobre.tsx`: botão **TERMOS DE USO** ao lado da
+  Política de Privacidade, com tratamento de erro em `__DEV__`.
+- `backlog_seguranca.md` (S-08 concluído, progresso 8/27 e P1 2/8, próximo
+  executável S-09) e `IDEIAS_seguranca.md`: documentação coerente com o app.
+
+### 4. Como foi validado
+
+- `npx tsc --noEmit` → exit 0.
+- `npx expo lint` → exit 0.
+- `npx jest --ci` → 78/78 (6 suites).
+- HTML de `docs/termos.html` e `docs/privacidade.html` validado (tags
+  balanceadas).
+- **Pendência manual:** após o push, conferir a URL
+  `https://marcooschina.github.io/LiftRank/termos.html` no navegador e o
+  botão **TERMOS DE USO** no aparelho/Expo Go.
+
+### 5. Próximos passos
+
+1. Conferir a página publicada e o botão no aparelho.
+2. S-05: Play Console (bloqueado pelo acesso).
+3. Próximo item executável: S-09 (endurecer a política de senha), seguido de
+   S-10 (testes de exclusão de conta) e S-11 (isolamento entre contas).
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
 4. **Validação:** tipos, lint, 56 testes e export.
-5. **Próximo passo:** preencher o Play Console (S-05), publicar Termos de Uso (S-08) e lançar.
+5. **Próximo passo:** preencher o Play Console (S-05), endurecer a política de senha (S-09) e lançar.
 
 ## Glossário rápido
 

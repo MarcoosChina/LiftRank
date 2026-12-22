@@ -588,7 +588,7 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [ ] Avaliar dados sensíveis e dados de menores.
 - [ ] Definir retenção e descarte.
 - [ ] Preparar Política de Privacidade.
-- [ ] Preparar Termos de Uso.
+- [x] Preparar Termos de Uso. → `docs/termos.html` publicado e linkado na tela Sobre e na política (S-08, `f9c89e7`).
 - [ ] Criar canal de privacidade.
 - [ ] Implementar consulta e correção de dados.
 - [ ] Implementar exportação.
@@ -598,8 +598,8 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 
 > **Hoje:** a Política de Privacidade está publicada e revisada (S-04),
 > há exportação manual, exclusão de conta no app, página web de exclusão
-> (S-06) e canal com prazo; faltam Termos de Uso e formalizar o mapa de
-> dados e a retenção interna.
+> (S-06), Termos de Uso publicados (S-08) e canal com prazo; faltam
+> formalizar o mapa de dados e a retenção interna.
 
 ### Fase 5 --- Operação segura
 
@@ -687,7 +687,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [x] Política de Privacidade publicada e revisada. →
   <https://marcooschina.github.io/LiftRank/privacidade.html> (S-04,
   `6b313ae`).
-- [ ] Termos de Uso publicados.
+- [x] Termos de Uso publicados. →
+  <https://marcooschina.github.io/LiftRank/termos.html> (S-08, `f9c89e7`),
+  linkados na tela Sobre e no rodapé da política.
 - [x] Exportação e exclusão implementadas. → Exportação manual de
   backup/CSV e exclusão de conta no drawer (cascata + sessão limpa).
 - [x] Página web de exclusão de conta publicada. →
@@ -798,7 +800,7 @@ Backend: nenhum. Nuvem: nenhuma. Autenticação externa: nenhuma.
 | Média | Banco SQLite não criptografado em repouso; acesso físico ao aparelho expõe os dados. |
 | Média | Sem verificação de e-mail, expiração de sessão ou bloqueio por tentativas. |
 | Baixa | Sem backup automático de servidor (existe exportação manual); o backup do sistema Android está desativado. |
-| Baixa | Sem Termos de Uso publicados. |
+| Baixa | Termos de Uso publicados (S-08); restam pendências de processo (mapa LGPD, retenção e resposta a incidentes). |
 
 **4. Decisão sobre backend**
 
@@ -817,11 +819,13 @@ linkada na política (S-06); hash de senha migrado para PBKDF2-HMAC-SHA256
 (10 mil iterações, `pbkdf2-sha256-v4`) com rehash transparente de contas
 v3/v2/v1/texto puro no login (S-07); sessão mínima migrada do `kv-store` para
 o `expo-secure-store`, com restauração na abertura, splash sem piscar o login,
-rotas protegidas e limpeza no logout (S-20).
+rotas protegidas e limpeza no logout (S-20); Termos de Uso publicados e
+linkados no app e na política (S-08).
 
 1. Preencher a Play Console (S-05, bloqueado por acesso), copiando a URL da
-   página de exclusão; publicar Termos de Uso (S-08).
-2. Endurecer autenticação local (S-09 política de senha, S-15 bloqueio por
+   página de exclusão.
+2. Endurecer autenticação local (S-09 política de senha, S-10/S-11 testes,
+   S-12 dependências, S-13 logs, S-14 exportação, S-15 bloqueio por
    tentativas); S-16 (expiração de sessão/biometria) conforme prioridade.
 3. Só então avaliar backend/RLS/pagamentos/IA (S-23 e seguintes).
 
