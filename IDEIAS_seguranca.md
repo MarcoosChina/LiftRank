@@ -120,9 +120,10 @@ aparelhos; hoje os dados são locais por decisão de produto.
     segredos de pagamento ou chaves privadas de IA.
 4. **Exclusão de conta:** implementada no drawer (S-02), com dupla
     confirmação, cascata no SQLite e limpeza da sessão. A troca de senha
-    exige a senha atual (S-03) e o reset sem credencial foi removido. A
-    política revisada (S-04) descreve exclusão, backup Android, exportação,
-    retenção e prazos de contato. A página web
+    exige a senha atual (S-03), o reset sem credencial foi removido e novas
+    senhas exigem mínimo de 8 caracteres e não podem ser comuns ou óbvias
+    (S-09). A política revisada (S-04) descreve exclusão, backup Android,
+    exportação, retenção e prazos de contato. A página web
     `docs/excluir-conta.html` foi publicada (S-06) e linkada na política;
     falta apenas informar a URL no Play Console junto com o S-05.
 5. O `eas.json` já tem perfis `development`, `preview` e `production`,
@@ -156,8 +157,11 @@ depende de funcionalidades e tecnologias adotadas.
 
 - **#1 Autenticação segura:** login local funciona e a sessão é persistida no
   `expo-secure-store` (S-20), mas **não há** verificação de e-mail,
-  expiração/renovação de sessão nem bloqueio por tentativas. Sem
-  backend/tokens, a sessão é só o vínculo local validado contra `users`.
+  expiração/renovação de sessão nem bloqueio por tentativas. Novas senhas
+  exigem mínimo de 8 caracteres e bloqueio de senhas comuns/óbvias no
+  cadastro e na troca (S-09); contas antigas com senha curta continuam
+  entrando. Sem backend/tokens, a sessão é só o vínculo local validado
+  contra `users`.
 - **#2 Controle de acesso:** as consultas filtram por `user_id` no
   SQLite; como não há backend, não existe autorização imposta pelo
   servidor. O convidado usa `user_id = 1`.
@@ -560,6 +564,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [~] Implementar cadastro, login, recuperação e encerramento de
   sessão. → Cadastro, login, logout, exclusão e restauração de sessão via
   SecureStore existem; não há recuperação por e-mail (decisão do app local).
+- [x] Aplicar política de senha no cadastro e na troca. → Mínimo de 8
+  caracteres e bloqueio de senhas comuns/óbvias (S-09, `ff7795e`); o login
+  não bloqueia contas antigas com senha curta.
 - [ ] Configurar confirmação de e-mail quando aplicável.
 - [ ] Implementar expiração e renovação de sessão.
 - [~] Implementar autorização por usuário no backend/banco. → Sem backend;
@@ -570,9 +577,10 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 
 > **Hoje:** cadastro, login, alteração de senha autenticada (exige a
 > senha atual), logout, exclusão de conta e restauração de sessão via
-> SecureStore já existem; não há reset por e-mail (o app é local). O hash
-> usa PBKDF2-HMAC-SHA256 com 10 mil iterações (S-07) e contas antigas migram
-> no login. Faltam verificação de e-mail, expiração/renovação de sessão
+> SecureStore já existem; não há reset por e-mail (o app é local). Novas
+> senhas exigem mínimo de 8 caracteres e não podem ser comuns/óbvias (S-09).
+> O hash usa PBKDF2-HMAC-SHA256 com 10 mil iterações (S-07) e contas antigas
+> migram no login. Faltam verificação de e-mail, expiração/renovação de sessão
 > (S-16) e bloqueio por tentativas.
 
 ### Fase 3 --- APIs e integridade
@@ -678,8 +686,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 ### Segurança
 
 - [~] Autenticação segura. → Login local com PBKDF2-HMAC-SHA256 + salt
-  (S-07) e sessão mínima persistida no `expo-secure-store` com restauração e
-  rotas protegidas (S-20), sem backend/tokens. Faltam verificação de e-mail,
+  (S-07), política de senha no cadastro/troca (S-09) e sessão mínima
+  persistida no `expo-secure-store` com restauração e rotas protegidas
+  (S-20), sem backend/tokens. Faltam verificação de e-mail,
   expiração/renovação de sessão (S-16) e bloqueio por tentativas.
 - [~] RLS ou autorização equivalente em todas as tabelas/recursos
   expostos. → Hoje: filtro por `user_id` no SQLite; sem RLS.
@@ -833,20 +842,23 @@ linkada na política (S-06); hash de senha migrado para PBKDF2-HMAC-SHA256
 v3/v2/v1/texto puro no login (S-07); sessão mínima migrada do `kv-store` para
 o `expo-secure-store`, com restauração na abertura, splash sem piscar o login,
 rotas protegidas e limpeza no logout (S-20); Termos de Uso publicados e
-linkados no app e na política (S-08).
+linkados no app e na política (S-08); política de senha com mínimo de 8
+caracteres e bloqueio de senhas comuns/óbvias no cadastro e na troca, sem
+bloquear contas antigas (S-09).
 
 1. Preencher a Play Console (S-05, bloqueado por acesso), copiando a URL da
    página de exclusão.
-2. Endurecer autenticação local (S-09 política de senha, S-10/S-11 testes,
-   S-12 dependências, S-13 logs, S-14 exportação, S-15 bloqueio por
-   tentativas); S-16 (expiração de sessão/biometria) conforme prioridade.
+2. Endurecer autenticação local (S-10/S-11 testes, S-12 dependências,
+   S-13 logs, S-14 exportação, S-15 bloqueio por tentativas, S-16
+   expiração/biometria conforme prioridade).
 3. Só então avaliar backend/RLS/pagamentos/IA (S-23 e seguintes).
 
 **6. Testes necessários**
 
 - Isolamento entre duas contas locais.
 - Exclusão de conta e exportação de dados.
-- Fluxo de login/alteração de senha e bloqueio por tentativas.
+- Fluxo de login/alteração de senha, política de senha (S-09) e bloqueio por
+  tentativas.
 - Regressão funcional (`tsc`, `lint`, `jest`, `expo export`).
 
 **Princípio orientador:** preservar o que já funciona no LiftRank,

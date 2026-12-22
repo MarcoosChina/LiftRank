@@ -19,10 +19,11 @@ status e critério de conclusão.
 > Motivo: depende do seu acesso ao Play Console e do AAB de produção. As
 > respostas estão preparadas no item S-05 abaixo, a política está publicada
 > e a página web de exclusão já está no ar. Enquanto o Console não estiver
-> disponível, o próximo item executável é **S-09 — Endurecer a política de
-> senha** (`P1`, `S`), seguido de **S-10 — Testes de exclusão de conta**.
-> Os Termos de Uso já foram publicados e linkados no app (S-08), e a sessão
-> está persistida no SecureStore (S-20).
+> disponível, o próximo item executável é **S-10 — Testes de exclusão de
+> conta** (`P1`, `S`), seguido de **S-11 — Testes de isolamento entre
+> contas**. A política de senha foi endurecida (S-09), os Termos de Uso já
+> foram publicados e linkados no app (S-08), e a sessão está persistida no
+> SecureStore (S-20).
 
 ## Como ler
 
@@ -39,10 +40,10 @@ status e critério de conclusão.
 | Urgência | Feitos | Total |
 |---|---|---|
 | P0 | 5 | 6 |
-| P1 | 2 | 8 |
+| P1 | 3 | 8 |
 | P2 | 1 | 8 |
 | P3 | 0 | 5 |
-| **Geral** | **8** | **27** |
+| **Geral** | **9** | **27** |
 
 ## Índice
 
@@ -56,7 +57,7 @@ status e critério de conclusão.
 | **S-06** | Definir o enquadramento da exclusão de conta | P0 | S/M | ✅ feito (`9801f0a`) |
 | **S-07** | Migrar o hash de senha para um KDF lento | P1 | M | ✅ feito (`620670b`, ajustes `9153fc1`, `8a458b9`) |
 | **S-08** | Publicar Termos de Uso | P1 | S | ✅ feito (`f9c89e7`) |
-| **S-09** | Endurecer a política de senha | P1 | S | ⏳ |
+| **S-09** | Endurecer a política de senha | P1 | S | ✅ feito (`ff7795e`) |
 | **S-10** | Testes de exclusão de conta | P1 | S | ⏳ |
 | **S-11** | Testes de isolamento entre contas | P1 | S | ⏳ |
 | **S-12** | Auditoria de dependências | P1 | S | ⏳ |
@@ -317,13 +318,34 @@ status e critério de conclusão.
     com o merge na `main`, e a URL/botão devem ser conferidos no aparelho
     após o push.
 
-- [ ] **S-09 · Endurecer a política de senha** · `P1` · `S`
-  - **Por quê:** o cadastro aceita qualquer senha não vazia e o reset
-    exige apenas 6 caracteres.
-  - **O que fazer:** mínimo de 8 caracteres nos três fluxos (cadastro,
-    alteração, reset), bloqueio de senhas óbvias e mensagem de erro
-    clara.
-  - **Pronto quando:** validação centralizada e coberta por teste.
+- [x] **S-09 · Endurecer a política de senha** · `P1` · `S` · ✅
+  - **Por quê:** o cadastro aceitava qualquer senha não vazia e a troca
+    aceitava apenas 6 caracteres. O reset local sem prova de posse já havia
+    sido removido no S-03, então a política se aplica ao cadastro e à troca
+    de senha.
+  - **O que foi feito:**
+    - `PASSWORD_MIN_LENGTH = 8` e `validatePassword()` centralizados em
+      `LiftRankApp/src/db/password.ts`: recusa senha curta, senhas comuns
+      (lista em português/inglês, incluindo `senha123`, `password`, `qwerty`
+      etc.), repetição de um único caractere e sequências óbvias (dígitos,
+      alfabeto e teclado, também invertidas).
+    - `registerUser` e `changePassword` em `LiftRankApp/src/db/repo.ts`
+      chamam `validatePassword()` antes de acessar o banco.
+    - `signup.tsx` e `alterar-senha.tsx` usam a mesma validação e mostram o
+      placeholder “Mínimo 8 caracteres”.
+    - `loginUser` **não** aplica a política: contas antigas com senha curta
+      continuam entrando e migram de hash no próximo login.
+    - Testes novos em `password-policy.test.ts` e `register-user.test.ts`;
+      `change-password.test.ts` e `login-user.test.ts` ganharam casos de
+      senha fraca/óbvia e de conta legada com senha curta.
+  - **Decisão registrada:** a política vale para novas senhas (cadastro e
+    troca), sem bloquear contas existentes; não há reset de senha desde o
+    S-03.
+  - **Feito em:** `ff7795e` (branch `feature/politica-senha`).
+  - **Pronto quando:** validação centralizada e coberta por teste. → `tsc`,
+    lint e **103/103 testes em 8 suites** passam; **falta validar no
+    aparelho/Expo Go** a recusa de senha curta/óbvia no cadastro e na troca
+    e o login de conta antiga com senha curta (pendência manual).
 
 - [ ] **S-10 · Testes de exclusão de conta** · `P1` · `S`
   - **O que fazer:** teste garantindo que apagar o usuário remove
@@ -535,7 +557,7 @@ enquanto a arquitetura não mudar:
 1. **Fechar o risco de dados na nuvem:** S-01 ✅ → S-04 ✅.
 2. **Fechar os fluxos de conta:** S-02 ✅ → S-03 ✅ → S-06 ✅.
 3. **Preparar a loja:** S-05 (⛔ bloqueado pelo acesso ao Play Console; URL de exclusão já publicada).
-4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 (próximo executável) → S-10 → S-11 → S-12 → S-13 → S-14.
+4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 (próximo executável) → S-11 → S-12 → S-13 → S-14.
 5. **Publicar:** S-08 ✅ (Termos publicados e linkados no app; conferir a URL após o push).
 6. **Depois do lançamento:** P2 e P3 conforme prioridade de produto.
 
@@ -572,3 +594,4 @@ Uma tarefa só fecha quando:
 | 16/12/2026 | Novo ajuste de custo do S-07 (`8a458b9`): `pbkdf2-sha256-v4` com 10 mil iterações; contas v3/v2/v1 migram no login; 56 testes passando. |
 | 18/12/2026 | S-20 concluído (`135a579`): sessão mínima versionada no `expo-secure-store` (conta só `userId`; convidado só modo), migração/remoção do `kv-store`, restauração única validada no SQLite, splash sem piscar login, `Stack.Protected` e limpeza no logout; 78 testes passando; próximo executável é S-08. |
 | 21/12/2026 | S-08 concluído (`f9c89e7`): Termos de Uso publicados em `docs/termos.html`, link no rodapé da política e botão na tela Sobre; 78 testes passando; próximo executável é S-09. |
+| 21/12/2026 | S-09 concluído (`ff7795e`): política de senha com mínimo de 8 caracteres e bloqueio de senhas comuns/óbvias no cadastro e na troca, sem bloquear login de contas antigas; 103 testes passando em 8 suites; próximo executável é S-10. |
