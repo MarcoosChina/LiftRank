@@ -98,13 +98,11 @@ export function AppDrawer({ navigation }: DrawerContentComponentProps) {
       setConfirmLogout(true);
       return;
     }
-    navigation.closeDrawer();
     router.replace('/(auth)/login');
   }
 
   async function handleLogout() {
     setConfirmLogout(false);
-    navigation.closeDrawer();
     await useAuthStore.getState().signOut();
   }
 
@@ -123,7 +121,6 @@ export function AppDrawer({ navigation }: DrawerContentComponentProps) {
         return;
       }
       setDeleteStep(0);
-      navigation.closeDrawer();
       await useAuthStore.getState().signOut();
     } finally {
       deletingRef.current = false;
