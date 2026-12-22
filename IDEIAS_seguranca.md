@@ -338,8 +338,9 @@ Cuidados de produto:
   `exportWorkoutsCsv`). O **backup do sistema Android** é outro assunto:
   foi desativado (`android.allowBackup: false`) para o banco não ser
   copiado ao Google Drive.
-- **#32 Logs seguros:** só há `console.warn` em desenvolvimento; não há
-  log estruturado nem de produção.
+- **#32 Logs seguros:** ✅ revisados no S-13 (21 chamadas `console.*` em
+  `src`, todas restritas a `__DEV__` e sem e-mail, senha, hash, salt, sessão
+  ou conteúdo de treino). Não há log estruturado nem de produção.
 - **#33 Monitoramento:** ❌ não existe.
 - **#34 Resposta a incidentes:** ❌ não documentada.
 - **#36 Testes de segurança:** há 107 testes (`jest`) em 10 suites, `tsc`,
@@ -648,7 +649,8 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 
 ### Fase 5 --- Operação segura
 
-- [ ] Configurar logs sem segredos.
+- [x] Configurar logs sem segredos. → Revisão do S-13: todos os logs do app
+  ficam em `__DEV__` e não imprimem dados sensíveis; não há logs de produção.
 - [ ] Configurar monitoramento e alertas.
 - [ ] Criar plano de resposta a incidentes.
 - [ ] Definir processo de comunicação quando aplicável.
@@ -763,7 +765,8 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 ### Operação
 
 - [ ] Backups e restauração testados. → Só exportação manual.
-- [ ] Logs protegidos. → Só `console.warn` em desenvolvimento.
+- [x] Logs protegidos. → S-13: 21 chamadas `console.*` em `src` revisadas,
+  todas em `__DEV__` e sem dados sensíveis; não há logs de produção.
 - [ ] Monitoramento ativo.
 - [ ] Plano de incidentes documentado.
 - [x] Dependências auditadas. → S-12 (`022f3c5`): `expo-doctor` 20/20,
@@ -891,12 +894,13 @@ com SQLite real, incluindo usuário padrão e conta vazia (S-11); auditoria de
 dependências concluída no S-12 (`022f3c5`), com SDK 58 alinhado, pacotes sem
 uso removidos, `expo-doctor` 20/20, 0 vulnerabilidades críticas e 35 alertas
 residuais aceitos e monitorados (14 de produção na cadeia de build/config do
-Expo).
+Expo); revisão de logs concluída no S-13, com todas as 21 chamadas
+`console.*` do app restritas a `__DEV__` e sem dados sensíveis.
 
 1. Preencher a Play Console (S-05, bloqueado por acesso), copiando a URL da
    página de exclusão.
-2. Endurecer autenticação local (S-13 logs, S-14 exportação, S-15 bloqueio
-   por tentativas, S-16 expiração/biometria conforme prioridade).
+2. Endurecer autenticação local (S-14 exportação, S-15 bloqueio por
+   tentativas, S-16 expiração/biometria conforme prioridade).
 3. Só então avaliar backend/RLS/pagamentos/IA (S-23 e seguintes).
 
 **6. Testes necessários**

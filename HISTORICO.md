@@ -21,6 +21,7 @@
 - [Etapa 14 — Testes de exclusão de conta (S-10)](#etapa-14--testes-de-exclusão-de-conta-s-10)
 - [Etapa 15 — Testes de isolamento entre contas (S-11)](#etapa-15--testes-de-isolamento-entre-contas-s-11)
 - [Etapa 16 — Auditoria de dependências e SDK 58 (S-12)](#etapa-16--auditoria-de-dependências-e-sdk-58-s-12)
+- [Etapa 17 — Revisão de logs (S-13)](#etapa-17--revisão-de-logs-s-13)
 
 ---
 
@@ -1037,13 +1038,64 @@ de produção sem necessidade.
 
 ---
 
+## Etapa 17 — Revisão de logs (S-13)
+
+**Período:** dezembro de 2026
+**Branch:** `chore/revisao-logs`
+**Commits:** commit de documentação (revisão sem alteração de código)
+
+### 1. O problema
+
+Logs de produção ou com dados sensíveis (e-mail, senha, hash, salt, sessão
+ou conteúdo de treino) vazariam informações no logcat/console do aparelho.
+Era preciso confirmar que o app não registra esses dados e que todo log
+some no build de produção.
+
+### 2. A decisão
+
+- **Revisar todas as chamadas `console.*` do app:** foram encontradas 21 em
+  `LiftRankApp/src`.
+- **Manter o padrão existente:** 19 já usavam `if (__DEV__) console.warn(...)`
+  e as outras 2 ficam em `logSchemaDiagnostics` (`src/db/migrate.ts`), que
+  retorna cedo quando `!__DEV__` e imprime apenas DDL do schema e booleanos
+  de constraints legadas.
+- **Sem alteração de código:** os argumentos dos logs são objetos de erro de
+  SQLite/SecureStore/Expo ou `result.error` da exclusão de conta; nenhum
+  imprime e-mail, senha, hash, salt, sessão ou conteúdo de treino.
+- **Script de desenvolvimento:** `LiftRankApp/scripts/reset-project.js` usa
+  `console.log`, mas não faz parte do bundle do app.
+
+### 3. O que foi entregue
+
+- Revisão registrada em `backlog_seguranca.md` (S-13 concluído, progresso
+  13/27 e P1 7/8, próximo executável S-14), `IDEIAS_seguranca.md` e neste
+  histórico.
+- Nenhuma alteração de código foi necessária.
+
+### 4. Como foi validado
+
+- Revisão manual de todas as ocorrências de `console.*` e `__DEV__` em
+  `LiftRankApp/src`.
+- `npx tsc --noEmit` → exit 0.
+- `npx expo lint` → exit 0.
+- `npx jest --ci` → 107/107 (10 suites).
+
+### 5. Próximos passos
+
+1. Validar no aparelho/Expo Go e no build EAS o app após o upgrade do SDK 58.
+2. S-05: Play Console (bloqueado pelo acesso).
+3. Próximo item executável: S-14 (revisão da exportação de backup), seguido
+   dos itens P2.
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
 4. **Validação:** tipos, lint e 107 testes (10 suites).
-5. **Próximo passo:** preencher o Play Console (S-05), concluir a revisão de logs (S-13) e os demais itens P1 e lançar.
+5. **Próximo passo:** preencher o Play Console (S-05), concluir a revisão da exportação de backup (S-14) e os demais itens P1 e lançar.
 
 ## Glossário rápido
 
