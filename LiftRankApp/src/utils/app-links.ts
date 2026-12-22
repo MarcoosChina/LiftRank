@@ -8,11 +8,18 @@ export const SUPPORT_EMAIL = 'contato.liftrank@gmail.com';
 /** Política de Privacidade publicada pelo GitHub Pages (pasta `docs/` na main). */
 export const PRIVACY_URL = 'https://marcooschina.github.io/LiftRank/privacidade.html';
 
+/** Termos de Uso publicados pelo GitHub Pages (pasta `docs/` na main). */
+export const TERMS_URL = 'https://marcooschina.github.io/LiftRank/termos.html';
+
 /** Versão exibida na tela Sobre; vem do `app.json`. */
 export const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
 
 export function openPrivacyPolicy() {
   return WebBrowser.openBrowserAsync(PRIVACY_URL);
+}
+
+export function openTermsOfUse() {
+  return WebBrowser.openBrowserAsync(TERMS_URL);
 }
 
 /**
