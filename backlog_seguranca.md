@@ -19,15 +19,17 @@ status e critério de conclusão.
 > Motivo: depende do seu acesso ao Play Console e do AAB de produção. As
 > respostas estão preparadas no item S-05 abaixo, a política está publicada
 > e a página web de exclusão já está no ar. Enquanto o Console não estiver
-> disponível, o próximo item executável é **S-13 — Revisar logs**
-> (`P1`, `S`), seguido de **S-14 — Revisar a exportação de backup**. A
-> auditoria de dependências alinhou o projeto ao SDK 58, removeu pacotes sem
-> uso e zerou os alertas críticos, com risco residual aceito e monitorado
-> (S-12). O isolamento entre contas ganhou testes de integração com SQLite
-> real para leitura e escrita (S-11), a exclusão de conta tem testes de
-> cascata e limpeza de sessão (S-10), a política de senha foi endurecida
-> (S-09), os Termos de Uso já foram publicados e linkados no app (S-08), e a
-> sessão está persistida no SecureStore (S-20).
+> disponível, o próximo item executável é **S-14 — Revisar a exportação de
+> backup** (`P1`, `S`), seguido dos itens P2. A revisão de logs confirmou que
+> todas as 21 chamadas `console.*` do app estão restritas a `__DEV__` e não
+> imprimem e-mail, senha, hash ou conteúdo de treino (S-13). A auditoria de
+> dependências alinhou o projeto ao SDK 58, removeu pacotes sem uso e zerou
+> os alertas críticos, com risco residual aceito e monitorado (S-12). O
+> isolamento entre contas ganhou testes de integração com SQLite real para
+> leitura e escrita (S-11), a exclusão de conta tem testes de cascata e
+> limpeza de sessão (S-10), a política de senha foi endurecida (S-09), os
+> Termos de Uso já foram publicados e linkados no app (S-08), e a sessão
+> está persistida no SecureStore (S-20).
 
 ## Como ler
 
@@ -44,10 +46,10 @@ status e critério de conclusão.
 | Urgência | Feitos | Total |
 |---|---|---|
 | P0 | 5 | 6 |
-| P1 | 6 | 8 |
+| P1 | 7 | 8 |
 | P2 | 1 | 8 |
 | P3 | 0 | 5 |
-| **Geral** | **12** | **27** |
+| **Geral** | **13** | **27** |
 
 ## Índice
 
@@ -65,7 +67,7 @@ status e critério de conclusão.
 | **S-10** | Testes de exclusão de conta | P1 | S | ✅ feito (`8b15b32`) |
 | **S-11** | Testes de isolamento entre contas | P1 | S | ✅ feito (`6df701b`) |
 | **S-12** | Auditoria de dependências | P1 | S | ✅ feito (`022f3c5`) |
-| **S-13** | Revisar logs | P1 | S | ⏳ |
+| **S-13** | Revisar logs | P1 | S | ✅ feito (revisão registrada) |
 | **S-14** | Revisar a exportação de backup | P1 | S | ⏳ |
 | **S-15** | Atraso progressivo após tentativas falhas | P2 | S | ⏳ |
 | **S-16** | Expiração de sessão ou bloqueio biométrico | P2 | M | ⏳ |
@@ -442,11 +444,27 @@ status e critério de conclusão.
     Android. **Falta validar no aparelho/Expo Go e no build EAS** o app após
     o upgrade do SDK 58 — pendência manual.
 
-- [ ] **S-13 · Revisar logs** · `P1` · `S`
-  - **O que fazer:** garantir que `console.warn`/`console.error` não
-    imprimem e-mail, senha, hash ou conteúdo de treino; manter logs
-    apenas em `__DEV__`.
-  - **Pronto quando:** revisão concluída e registrada.
+- [x] **S-13 · Revisar logs** · `P1` · `S` · ✅
+  - **Por quê:** logs de produção ou com dados sensíveis (e-mail, senha,
+    hash, salt, sessão ou conteúdo de treino) vazariam informações no
+    logcat/console do aparelho.
+  - **O que foi revisado:** todas as **21 chamadas `console.*`** de
+    `LiftRankApp/src`:
+    - 19 usam `if (__DEV__) console.warn(...)` diretamente;
+    - 2 estão em `logSchemaDiagnostics` (`src/db/migrate.ts`), que retorna
+      cedo quando `!__DEV__`; imprimem apenas DDL do schema e booleanos de
+      constraints legadas;
+    - os demais logs recebem apenas objetos de erro de SQLite/SecureStore/Expo
+      ou `result.error` da exclusão de conta — nenhum imprime e-mail, senha,
+      hash, salt, sessão ou conteúdo de treino;
+    - `LiftRankApp/scripts/reset-project.js` tem `console.log`, mas é script
+      de desenvolvimento fora do bundle do app.
+  - **Decisão registrada:** manter os logs atuais restritos a `__DEV__`, sem
+    log estruturado nem de produção; não foi necessária alteração de código.
+  - **Feito em:** 21/12/2026 (branch `chore/revisao-logs`, commit de
+    documentação; revisão sem alteração de código).
+  - **Pronto quando:** revisão concluída e registrada. → revisão manual
+    concluída; `tsc`, lint e **107/107 testes em 10 suites** passam.
 
 - [ ] **S-14 · Revisar a exportação de backup** · `P1` · `S`
   - **Por quê:** `exportDatabaseBackup` inclui nome e e-mail em JSON
@@ -635,7 +653,7 @@ enquanto a arquitetura não mudar:
 1. **Fechar o risco de dados na nuvem:** S-01 ✅ → S-04 ✅.
 2. **Fechar os fluxos de conta:** S-02 ✅ → S-03 ✅ → S-06 ✅.
 3. **Preparar a loja:** S-05 (⛔ bloqueado pelo acesso ao Play Console; URL de exclusão já publicada).
-4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 (próximo executável) → S-14.
+4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 ✅ → S-14 (próximo executável).
 5. **Publicar:** S-08 ✅ (Termos publicados e linkados no app; conferir a URL após o push).
 6. **Depois do lançamento:** P2 e P3 conforme prioridade de produto.
 
@@ -676,3 +694,4 @@ Uma tarefa só fecha quando:
 | 21/12/2026 | S-10 concluído (`8b15b32`): teste de integração com SQLite real cobre exclusão em cascata, isolamento entre contas e limpeza da sessão via `deleteAccount`; 105 testes passando em 9 suites; próximo executável é S-11. |
 | 21/12/2026 | S-11 concluído (`6df701b`): helper de SQLite real compartilhado e testes de integração cobrem isolamento de leitura e escrita entre contas, usuário padrão e conta vazia; 107 testes passando em 10 suites; próximo executável é S-12. |
 | 21/12/2026 | S-12 concluído (`022f3c5`): SDK 58 alinhado (`expo install --fix`), pacotes sem uso removidos, `jest`/`jest-expo`/`@types/jest` em `devDependencies`, 0 vulnerabilidades críticas e 35 residuais aceitas/monitoradas (14 de produção na cadeia de build/config do Expo); `expo-doctor` 20/20, 107 testes passando e `expo export --platform android` ok; próximo executável é S-13. |
+| 21/12/2026 | S-13 concluído (revisão sem alteração de código): 21 chamadas `console.*` em `src` revisadas, todas restritas a `__DEV__` e sem e-mail, senha, hash, sessão ou conteúdo de treino; 107 testes passando; próximo executável é S-14. |
