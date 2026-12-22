@@ -3,7 +3,7 @@
 ## LiftRank — Backlog de segurança e privacidade
 
 **Criado em:** 16/12/2026\
-**Atualizado em:** 21/12/2026\
+**Atualizado em:** 22/12/2026\
 **Origem:** `IDEIAS_seguranca.md` (plano) + auditoria do código\
 **Objetivo:** transformar o plano em tarefas executáveis, com urgência,
 status e critério de conclusão.
@@ -19,12 +19,15 @@ status e critério de conclusão.
 > Motivo: depende do seu acesso ao Play Console e do AAB de produção. As
 > respostas estão preparadas no item S-05 abaixo, a política está publicada
 > e a página web de exclusão já está no ar. Enquanto o Console não estiver
-> disponível, o próximo item executável é **S-15 — Atraso progressivo
-> após tentativas de login falhas** (`P2`, `S`), seguido de **S-16 —
-> Expiração de sessão ou bloqueio biométrico**. Os itens P1 foram
-> concluídos: a exportação de backup agora avisa antes de gerar, usa
-> arquivos reais com nomes claros (`liftrank-backup-AAAA-MM-DD.json` e
-> `liftrank-historico-AAAA-MM-DD.csv`) e a política foi atualizada (S-14).
+> disponível, o próximo item executável é **S-16 — Expiração de sessão
+> ou bloqueio biométrico** (`P2`, `M`), seguido de **S-17 — Mapa de dados
+> LGPD formal**. O S-15 (atraso progressivo após tentativas de login
+> falhas) foi concluído: o contador fica em memória/`kv-store`, zera no
+> login bem-sucedido e aplica esperas de 5 s a 30 s a partir da 5ª falha
+> seguida, com contagem regressiva na tela e sem bloqueio permanente. Os
+> itens P1 foram concluídos: a exportação de backup agora avisa antes de
+> gerar, usa arquivos reais com nomes claros (`liftrank-backup-AAAA-MM-DD.json`
+> e `liftrank-historico-AAAA-MM-DD.csv`) e a política foi atualizada (S-14).
 > A revisão de logs confirmou que todas as 21 chamadas `console.*` do app
 > estão restritas a `__DEV__` e não imprimem e-mail, senha, hash ou conteúdo
 > de treino (S-13). A auditoria de dependências alinhou o projeto ao SDK 58,
@@ -51,9 +54,9 @@ status e critério de conclusão.
 |---|---|---|
 | P0 | 5 | 6 |
 | P1 | 8 | 8 |
-| P2 | 1 | 8 |
+| P2 | 2 | 8 |
 | P3 | 0 | 5 |
-| **Geral** | **14** | **27** |
+| **Geral** | **15** | **27** |
 
 ## Índice
 
@@ -73,7 +76,7 @@ status e critério de conclusão.
 | **S-12** | Auditoria de dependências | P1 | S | ✅ feito (`022f3c5`) |
 | **S-13** | Revisar logs | P1 | S | ✅ feito (revisão registrada) |
 | **S-14** | Revisar a exportação de backup | P1 | S | ✅ feito (`e81f7de`) |
-| **S-15** | Atraso progressivo após tentativas falhas | P2 | S | ⏳ |
+| **S-15** | Atraso progressivo após tentativas falhas | P2 | S | ✅ feito (`a373d50`) |
 | **S-16** | Expiração de sessão ou bloqueio biométrico | P2 | M | ⏳ |
 | **S-17** | Mapa de dados LGPD formal | P2 | M | ⏳ |
 | **S-18** | Definir retenção e descarte | P2 | S | ⏳ |
@@ -513,12 +516,36 @@ status e critério de conclusão.
 
 ## P2 — Primeiras atualizações
 
-- [ ] **S-15 · Atraso progressivo após tentativas de login falhas** · `P2` · `S`
+- [x] **S-15 · Atraso progressivo após tentativas de login falhas** · `P2` · `S` · ✅
   - **Por quê:** valor limitado offline (o ataque real seria no arquivo
     do banco), mas protege contra curiosidade em aparelho compartilhado.
-  - **O que fazer:** contador em memória/`kv-store` com atraso crescente
-    após 5 erros; sem bloquear permanentemente.
-  - **Pronto quando:** atraso aplicado e testado.
+  - **O que foi feito:**
+    - criado `src/utils/login-throttle.ts` com contador no
+      `expo-sqlite/kv-store` (`liftrank.login-attempts.v1`, guardando só
+      `failures` e `blockedUntil`, sem senha nem e-mail) e fallback em
+      memória se o armazenamento falhar; registro ausente ou inválido volta
+      ao estado zerado;
+    - atraso crescente depois de 5 falhas seguidas: 5ª → 5 s, 6ª → 10 s,
+      7ª → 20 s e 8ª em diante → 30 s (teto), sem bloqueio permanente; o
+      contador só zera em login bem-sucedido;
+    - a tela de login mostra a contagem regressiva ("Muitas tentativas.
+      Tente novamente em Xs."), desabilita o botão ("AGUARDE (Xs)"), impede
+      novas chamadas a `loginUser` durante a espera e restaura o cooldown ao
+      reabrir a tela; em falha, registra a tentativa; em sucesso, zera o
+      contador;
+    - `docs/privacidade.html` (seção 6) atualizada com o atraso progressivo
+      e o contador local (data 22/12/2026).
+  - **Decisão registrada:** o contador é global do aparelho (não por
+    e-mail), para não revelar se uma conta existe, e não há bloqueio
+    permanente; contas antigas com senha curta continuam entrando quando a
+    senha está correta.
+  - **Feito em:** `a373d50` (branch `feature/atraso-tentativas-login`).
+  - **Pronto quando:** atraso aplicado e testado. → `tsc`, lint e
+    **120/120 testes em 12 suites** passam (6 novos testes do helper com
+    mock do `kv-store`); `expo-doctor` 20/20, `expo install --check` limpo
+    e `expo export --platform android` passa. **Falta validar no
+    aparelho/Expo Go** o atraso progressivo e a contagem regressiva no
+    login — pendência manual.
 
 - [ ] **S-16 · Expiração de sessão ou bloqueio biométrico** · `P2` · `M`
   - **Por quê:** hoje o app reabre logado para sempre. Não há token, mas
@@ -688,7 +715,7 @@ enquanto a arquitetura não mudar:
 1. **Fechar o risco de dados na nuvem:** S-01 ✅ → S-04 ✅.
 2. **Fechar os fluxos de conta:** S-02 ✅ → S-03 ✅ → S-06 ✅.
 3. **Preparar a loja:** S-05 (⛔ bloqueado pelo acesso ao Play Console; URL de exclusão já publicada).
-4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 ✅ → S-14 ✅ (P1 completo; próximo executável P2: S-15).
+4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 ✅ → S-14 ✅ → S-15 ✅ (P1 completo; próximo executável P2: S-16).
 5. **Publicar:** S-08 ✅ (Termos publicados e linkados no app; conferir a URL após o push).
 6. **Depois do lançamento:** P2 e P3 conforme prioridade de produto.
 
@@ -731,3 +758,4 @@ Uma tarefa só fecha quando:
 | 21/12/2026 | S-12 concluído (`022f3c5`): SDK 58 alinhado (`expo install --fix`), pacotes sem uso removidos, `jest`/`jest-expo`/`@types/jest` em `devDependencies`, 0 vulnerabilidades críticas e 35 residuais aceitas/monitoradas (14 de produção na cadeia de build/config do Expo); `expo-doctor` 20/20, 107 testes passando e `expo export --platform android` ok; próximo executável é S-13. |
 | 21/12/2026 | S-13 concluído (revisão sem alteração de código): 21 chamadas `console.*` em `src` revisadas, todas restritas a `__DEV__` e sem e-mail, senha, hash, sessão ou conteúdo de treino; 107 testes passando; próximo executável é S-14. |
 | 22/12/2026 | S-14 concluído (`e81f7de`): aviso via `ConfirmDialog` antes de exportar, arquivos reais `liftrank-backup-AAAA-MM-DD.json` e `liftrank-historico-AAAA-MM-DD.csv` no cache privado via `expo-file-system` + `expo-sharing`, política atualizada e 7 testes do helper; 114 testes passando em 11 suites; P1 completo; próximo executável é S-15 (P2). |
+| 22/12/2026 | S-15 concluído (`a373d50`): atraso progressivo no login após 5 falhas seguidas (5 s a 30 s, com teto e sem bloqueio permanente), contador em memória/`kv-store` zerado no sucesso, contagem regressiva e botão desabilitado na tela, política atualizada e 6 testes do helper; 120 testes passando em 12 suites; próximo executável é S-16. |
