@@ -182,13 +182,14 @@ depende de funcionalidades e tecnologias adotadas.
 - **#9 Proteção de APIs:** não se aplica — não há API.
 - **#10 Auditoria de dependências:** ✅ feita no S-12 (`022f3c5`):
   `expo-doctor` 20/20, SDK 58 alinhado, pacotes sem uso removidos e **0
-  vulnerabilidades críticas**. Permanecem 35 alertas residuais (19 moderados,
-  16 altos), sendo 14 de produção (2 moderados, 12 altos) na cadeia de
+  vulnerabilidades críticas**. Permanecem 36 alertas residuais (19 moderados,
+  17 altos), sendo 15 de produção (2 moderados, 13 altos) na cadeia de
   build/config do Expo (`@expo/cli`, `@expo/config-plugins`,
-  `xcode`/`plist` etc.) e os demais em ferramentas de teste/lint; as
-  correções sugeridas exigem downgrade quebra-galho (`expo@52`,
-  `jest@30.4.2`, `jest-expo@47`), então o risco residual foi aceito e deve
-  ser monitorado a cada atualização do SDK.
+  `xcode`/`plist` etc.) e os demais em ferramentas de teste/lint; o S-14
+  adicionou `expo-sharing`, que entrou na mesma cadeia via
+  `@expo/config-plugins`. As correções sugeridas exigem downgrade
+  quebra-galho (`expo@52`, `jest@30.4.2`, `jest-expo@47`), então o risco
+  residual foi aceito e deve ser monitorado a cada atualização do SDK.
 
 **Exemplos de isolamento que devem ser testados:**
 
@@ -274,7 +275,10 @@ dados de saúde de menores sem análise jurídica específica.
 - **Alterar senha** (drawer), autenticada e exigindo a senha atual.
 - **Excluir conta** (drawer), com dupla confirmação, cascata no SQLite e
   limpeza da sessão.
-- **Exportação manual** de backup JSON e de CSV na tela Stats.
+- **Exportação manual** de backup JSON e de CSV na tela Stats, com aviso
+  de dados pessoais via `ConfirmDialog`, arquivos reais
+  `liftrank-backup-AAAA-MM-DD.json` e `liftrank-historico-AAAA-MM-DD.csv`
+  gravados no cache privado e entregues ao seletor do Android (S-14).
 - **Página web de exclusão de conta** publicada (S-06), com instruções e
   contato.
 
@@ -335,20 +339,24 @@ Cuidados de produto:
 
 - **#31 Backups automatizados:** ❌ não existem. Há **exportação manual**
   de backup do banco e CSV na tela Stats (`exportDatabaseBackup` e
-  `exportWorkoutsCsv`). O **backup do sistema Android** é outro assunto:
-  foi desativado (`android.allowBackup: false`) para o banco não ser
-  copiado ao Google Drive.
+  `exportWorkoutsCsv`), com aviso prévio, nomes claros
+  (`liftrank-backup-AAAA-MM-DD.json` / `liftrank-historico-AAAA-MM-DD.csv`)
+  e cópia temporária no cache privado compartilhada pelo seletor do Android
+  (S-14). O **backup do sistema Android** é outro assunto: foi desativado
+  (`android.allowBackup: false`) para o banco não ser copiado ao Google
+  Drive.
 - **#32 Logs seguros:** ✅ revisados no S-13 (21 chamadas `console.*` em
   `src`, todas restritas a `__DEV__` e sem e-mail, senha, hash, salt, sessão
   ou conteúdo de treino). Não há log estruturado nem de produção.
 - **#33 Monitoramento:** ❌ não existe.
 - **#34 Resposta a incidentes:** ❌ não documentada.
-- **#36 Testes de segurança:** há 107 testes (`jest`) em 10 suites, `tsc`,
+- **#36 Testes de segurança:** há 114 testes (`jest`) em 11 suites, `tsc`,
   `lint` e `expo export --platform android`, incluindo testes de integração
   com SQLite real para exclusão de conta (S-10) e isolamento entre contas
-  (S-11); **não há** testes de rate limit ou autorização de backend (não há
-  backend). A auditoria de dependências (S-12) deixou `expo-doctor` 20/20 e
-  0 vulnerabilidades críticas, com 35 alertas residuais aceitos e
+  (S-11) e testes unitários do helper de exportação (S-14); **não há**
+  testes de rate limit ou autorização de backend (não há backend). A
+  auditoria de dependências (S-12) deixou `expo-doctor` 20/20 e 0
+  vulnerabilidades críticas, com 36 alertas residuais aceitos e
   monitorados.
 - **#37 Revisão de código:** há fluxo de branch/merge definido no
   `CONVENTIONS.md`.
@@ -617,8 +625,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [x] Remover segredos do bundle do aplicativo. → Não há chaves/segredos
   no bundle.
 - [x] Auditar dependências. → SDK 58 alinhado, pacotes sem uso removidos e
-  `expo-doctor` 20/20; 0 vulnerabilidades críticas e 35 alertas residuais
-  aceitos/monitorados (S-12, `022f3c5`).
+  `expo-doctor` 20/20; 0 vulnerabilidades críticas e 36 alertas residuais
+  aceitos/monitorados (S-12, `022f3c5`; S-14 incluiu `expo-sharing` na
+  mesma cadeia do Expo).
 
 > **Hoje:** não há API; o cálculo de XP/nível é local. Não há segredos no
 > bundle.
@@ -636,7 +645,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
   de 5 dias úteis; falta processo formal (S-17/S-18).
 - [~] Implementar consulta e correção de dados. → Exportação manual e
   edição de treinos/plano; falta edição de nome/e-mail (V7 do backlog visual).
-- [x] Implementar exportação. → Exportação manual JSON/CSV na tela Stats.
+- [x] Implementar exportação. → Exportação manual JSON/CSV na tela Stats,
+  com aviso prévio, arquivos nomeados e cópia temporária no cache privado
+  (S-14, `e81f7de`).
 - [x] Implementar solicitação de exclusão. → Exclusão de conta no drawer
   (S-02) e página web de exclusão (S-06).
 - [ ] Definir tratamento de dados em backups e fornecedores.
@@ -693,12 +704,13 @@ antes de identificar a arquitetura e fazer cópias de segurança.
   `6df701b`); falta validação manual na interface.
 - [ ] Testar APIs e operações privilegiadas.
 - [~] Testar exclusão e exportação. → Exclusão em cascata coberta com SQLite
-  real (S-10); falta teste de exportação e validação manual do fluxo.
+  real (S-10); exportação coberta por testes unitários do helper (S-14,
+  `e81f7de`); falta validação manual do fluxo no aparelho.
 - [ ] Testar backups e restauração.
 - [~] Revisar dependências e configurações. → Dependências auditadas no
-  S-12 (`022f3c5`): `expo-doctor` 20/20, 0 críticas e 35 residuais
-  aceitas/monitoradas; falta validar app e build EAS no aparelho após o
-  upgrade do SDK 58.
+  S-12 (`022f3c5`): `expo-doctor` 20/20, 0 críticas e 36 residuais
+  aceitas/monitoradas (15 de produção, incluindo `expo-sharing` no S-14);
+  falta validar app e build EAS no aparelho após o upgrade do SDK 58.
 - [ ] Revisar documentos jurídicos.
 - [ ] Verificar requisitos de privacidade das lojas.
 - [ ] Realizar revisão técnica de segurança.
@@ -770,9 +782,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [ ] Monitoramento ativo.
 - [ ] Plano de incidentes documentado.
 - [x] Dependências auditadas. → S-12 (`022f3c5`): `expo-doctor` 20/20,
-  `expo install --check` limpo, 0 vulnerabilidades críticas e 35 alertas
-  residuais (14 de produção na cadeia de build/config do Expo) aceitos e
-  monitorados.
+  `expo install --check` limpo, 0 vulnerabilidades críticas e 36 alertas
+  residuais (15 de produção na cadeia de build/config do Expo, incluindo
+  `expo-sharing` no S-14) aceitos e monitorados.
 
 ### Comercial e IA
 
@@ -892,22 +904,27 @@ integração com SQLite real (cascata, isolamento e limpeza de sessão, S-10);
 isolamento de leitura e escrita entre contas coberto por testes de integração
 com SQLite real, incluindo usuário padrão e conta vazia (S-11); auditoria de
 dependências concluída no S-12 (`022f3c5`), com SDK 58 alinhado, pacotes sem
-uso removidos, `expo-doctor` 20/20, 0 vulnerabilidades críticas e 35 alertas
-residuais aceitos e monitorados (14 de produção na cadeia de build/config do
-Expo); revisão de logs concluída no S-13, com todas as 21 chamadas
-`console.*` do app restritas a `__DEV__` e sem dados sensíveis.
+uso removidos, `expo-doctor` 20/20, 0 vulnerabilidades críticas e 36 alertas
+residuais aceitos e monitorados (15 de produção na cadeia de build/config do
+Expo, incluindo `expo-sharing` no S-14); revisão de logs concluída no S-13,
+com todas as 21 chamadas `console.*` do app restritas a `__DEV__` e sem dados
+sensíveis; exportação de backup revisada no S-14 (`e81f7de`), com aviso via
+`ConfirmDialog`, arquivos `liftrank-backup-AAAA-MM-DD.json` e
+`liftrank-historico-AAAA-MM-DD.csv` no cache privado, política atualizada e
+7 testes do helper.
 
 1. Preencher a Play Console (S-05, bloqueado por acesso), copiando a URL da
    página de exclusão.
-2. Endurecer autenticação local (S-14 exportação, S-15 bloqueio por
-   tentativas, S-16 expiração/biometria conforme prioridade).
+2. Endurecer autenticação local (S-15 bloqueio por tentativas, S-16
+   expiração/biometria conforme prioridade).
 3. Só então avaliar backend/RLS/pagamentos/IA (S-23 e seguintes).
 
 **6. Testes necessários**
 
 - Isolamento entre duas contas locais (S-11, coberto em `6df701b`; falta
   validação manual na interface).
-- Exclusão de conta (S-10) e exportação de dados.
+- Exclusão de conta (S-10) e exportação de dados (helper coberto no S-14;
+  falta validação manual no aparelho).
 - Fluxo de login/alteração de senha, política de senha (S-09) e bloqueio por
   tentativas.
 - Regressão funcional (`tsc`, `lint`, `jest`, `expo export --platform

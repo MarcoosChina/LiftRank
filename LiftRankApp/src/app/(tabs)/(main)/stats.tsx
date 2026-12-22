@@ -1,11 +1,20 @@
-import { useCallback, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import {
+  Alert,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { format, startOfWeek, subDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { router } from 'expo-router';
 
 import { Chip } from '@/components/chip';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { LineChart, type LineChartPoint } from '@/components/line-chart';
 import { MenuButton } from '@/components/menu-button';
 import { Segmented } from '@/components/segmented';
@@ -27,6 +36,7 @@ import { formatNumber, useQuery } from '@/hooks/use-query';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useAuthStore } from '@/store/auth-store';
 import { ARCADE_COLORS, Spacing } from '@/constants/theme';
+import { buildExportFileName, shareExportFile, type ExportKind } from '@/utils/export-files';
 
 const ICO_STATS = require('../../../../assets/images/icones/ico-stats.png');
 const PXL_HALTERES = require('../../../../assets/images/icones/pxl-halteres.png');
@@ -97,6 +107,9 @@ export default function StatsScreen() {
   const compactHeader = width < 340;
   const [period, setPeriod] = useState<Period>('week');
   const [selectedProgExerciseId, setSelectedProgExerciseId] = useState<number | null>(null);
+  const [pendingExport, setPendingExport] = useState<ExportKind | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const exportingRef = useRef(false);
 
   const fromDate = periodRange(period);
   const weekStart = todayStr(startOfWeek(new Date(), { weekStartsOn: 0 }));
@@ -166,21 +179,39 @@ export default function StatsScreen() {
         ? ARCADE_COLORS.success
         : ARCADE_COLORS.danger;
 
-  async function handleExportBackup() {
-    const json = await exportDatabaseBackup(db, userId);
-    await Share.share({
-      title: 'LiftRank Backup',
-      message: json,
-    });
+  async function runExport(kind: ExportKind) {
+    if (exportingRef.current) return;
+    exportingRef.current = true;
+    setExporting(true);
+    try {
+      const content =
+        kind === 'backup'
+          ? await exportDatabaseBackup(db, userId)
+          : await exportWorkoutsCsv(db, userId);
+      await shareExportFile({ kind, content });
+    } catch (error) {
+      if (__DEV__) console.warn('[stats] falha ao exportar arquivo', error);
+      Alert.alert('Não foi possível exportar', 'Tente novamente em instantes.');
+    } finally {
+      exportingRef.current = false;
+      setExporting(false);
+    }
   }
 
-  async function handleExportCsv() {
-    const csv = await exportWorkoutsCsv(db, userId);
-    await Share.share({
-      title: 'LiftRank Histórico (CSV)',
-      message: csv,
-    });
+  function handleConfirmExport() {
+    const kind = pendingExport;
+    setPendingExport(null);
+    if (kind !== null) {
+      void runExport(kind);
+    }
   }
+
+  const pendingExportFileName =
+    pendingExport === null ? '' : buildExportFileName(pendingExport);
+  const exportWarning =
+    pendingExport === 'csv'
+      ? `O arquivo ${pendingExportFileName} contém seu histórico de treinos. Ele será entregue ao seletor de compartilhamento do Android e, depois de salvo ou enviado, fica fora do controle do LiftRank. Guarde em local seguro.`
+      : `O arquivo ${pendingExportFileName} contém dados pessoais, incluindo nome, e-mail e histórico de treinos. Ele será entregue ao seletor de compartilhamento do Android e, depois de salvo ou enviado, fica fora do controle do LiftRank. Guarde em local seguro e não compartilhe publicamente.`;
 
   return (
     <ThemedView style={[styles.flex, { backgroundColor: ARCADE_COLORS.bgApp }]}>
@@ -357,13 +388,19 @@ export default function StatsScreen() {
           ))}
         </View>
 
-        <Pressable style={styles.secondaryButton} onPress={handleExportBackup}>
+        <Pressable
+          style={[styles.secondaryButton, exporting && styles.buttonDisabled]}
+          disabled={exporting}
+          onPress={() => setPendingExport('backup')}>
           <ThemedText type="smallBold" style={styles.secondaryButtonText}>
             Exportar Backup (JSON)
           </ThemedText>
         </Pressable>
 
-        <Pressable style={styles.secondaryButton} onPress={handleExportCsv}>
+        <Pressable
+          style={[styles.secondaryButton, exporting && styles.buttonDisabled]}
+          disabled={exporting}
+          onPress={() => setPendingExport('csv')}>
           <ThemedText type="smallBold" style={styles.secondaryButtonText}>
             Exportar Histórico (CSV)
           </ThemedText>
@@ -390,6 +427,14 @@ export default function StatsScreen() {
         )}
       </ScrollView>
     </SafeAreaView>
+    <ConfirmDialog
+      visible={pendingExport !== null}
+      title={pendingExport === 'csv' ? 'Exportar histórico?' : 'Exportar backup?'}
+      message={exportWarning}
+      confirmLabel="EXPORTAR"
+      onCancel={() => setPendingExport(null)}
+      onConfirm={handleConfirmExport}
+    />
     </ThemedView>
   );
 }
@@ -533,6 +578,9 @@ const styles = StyleSheet.create({
   },
   secondaryButtonText: {
     color: ARCADE_COLORS.primary,
+  },
+  buttonDisabled: {
+    opacity: 0.5,
   },
   dangerText: {
     color: ARCADE_COLORS.danger,
