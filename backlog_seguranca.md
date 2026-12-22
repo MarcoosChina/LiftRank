@@ -19,13 +19,15 @@ status e critério de conclusão.
 > Motivo: depende do seu acesso ao Play Console e do AAB de produção. As
 > respostas estão preparadas no item S-05 abaixo, a política está publicada
 > e a página web de exclusão já está no ar. Enquanto o Console não estiver
-> disponível, o próximo item executável é **S-12 — Auditoria de
-> dependências** (`P1`, `S`), seguido de **S-13 — Revisar logs**. O
-> isolamento entre contas ganhou testes de integração com SQLite real para
-> leitura e escrita (S-11), a exclusão de conta tem testes de cascata e
-> limpeza de sessão (S-10), a política de senha foi endurecida (S-09), os
-> Termos de Uso já foram publicados e linkados no app (S-08), e a sessão
-> está persistida no SecureStore (S-20).
+> disponível, o próximo item executável é **S-13 — Revisar logs**
+> (`P1`, `S`), seguido de **S-14 — Revisar a exportação de backup**. A
+> auditoria de dependências alinhou o projeto ao SDK 58, removeu pacotes sem
+> uso e zerou os alertas críticos, com risco residual aceito e monitorado
+> (S-12). O isolamento entre contas ganhou testes de integração com SQLite
+> real para leitura e escrita (S-11), a exclusão de conta tem testes de
+> cascata e limpeza de sessão (S-10), a política de senha foi endurecida
+> (S-09), os Termos de Uso já foram publicados e linkados no app (S-08), e a
+> sessão está persistida no SecureStore (S-20).
 
 ## Como ler
 
@@ -42,10 +44,10 @@ status e critério de conclusão.
 | Urgência | Feitos | Total |
 |---|---|---|
 | P0 | 5 | 6 |
-| P1 | 5 | 8 |
+| P1 | 6 | 8 |
 | P2 | 1 | 8 |
 | P3 | 0 | 5 |
-| **Geral** | **11** | **27** |
+| **Geral** | **12** | **27** |
 
 ## Índice
 
@@ -62,7 +64,7 @@ status e critério de conclusão.
 | **S-09** | Endurecer a política de senha | P1 | S | ✅ feito (`ff7795e`) |
 | **S-10** | Testes de exclusão de conta | P1 | S | ✅ feito (`8b15b32`) |
 | **S-11** | Testes de isolamento entre contas | P1 | S | ✅ feito (`6df701b`) |
-| **S-12** | Auditoria de dependências | P1 | S | ⏳ |
+| **S-12** | Auditoria de dependências | P1 | S | ✅ feito (`022f3c5`) |
 | **S-13** | Revisar logs | P1 | S | ⏳ |
 | **S-14** | Revisar a exportação de backup | P1 | S | ⏳ |
 | **S-15** | Atraso progressivo após tentativas falhas | P2 | S | ⏳ |
@@ -409,10 +411,36 @@ status e critério de conclusão.
     dados cruzados entre elas (junto com a validação manual do S-10) —
     pendência manual.
 
-- [ ] **S-12 · Auditoria de dependências** · `P1` · `S`
-  - **O que fazer:** rodar `npx expo-doctor` e `npm audit`; atualizar o
-    que for compatível com o SDK 58 e remover pacotes sem uso.
-  - **Pronto quando:** sem alertas críticos e `expo-doctor` limpo.
+- [x] **S-12 · Auditoria de dependências** · `P1` · `S` · ✅
+  - **Por quê:** o projeto estava com 21 pacotes desalinhados do SDK 58,
+    dependentes diretos sem uso e um alerta crítico no `npm audit`.
+  - **O que foi feito:**
+    - `npx expo install --fix` alinhou 18 pacotes ao SDK 58 (`expo ~58.1.4`,
+      `expo-router ~58.1.1`, `react-native 0.88.2`, `react-native-worklets
+      0.13.3` etc.) e adicionou os plugins `expo-sqlite` e `expo-status-bar`
+      em `LiftRankApp/app.json`.
+    - Removidos os dependentes diretos sem uso `@expo/ui`,
+      `expo-auth-session`, `expo-device`, `expo-glass-effect` e
+      `expo-system-ui`; `jest`, `jest-expo` e `@types/jest` passaram para
+      `devDependencies`.
+    - `npm audit fix` resolveu a vulnerabilidade crítica (`cross-spawn`) e as
+      correções seguras disponíveis.
+  - **Decisão registrada:** restam 35 alertas (19 moderados, 16 altos, 0
+    críticos), sendo 14 em `--omit=dev` (2 moderados, 12 altos), todos na
+    cadeia de build/config do Expo (`@expo/cli`, `@expo/config-plugins`,
+    `xcode`/`plist` etc.); os demais estão em ferramentas de teste
+    (`parse5`/`jsdom` via `jest-expo`) e lint/test (`glob`/`minimatch`). As
+    correções sugeridas exigem downgrade quebra-galho (`expo@52`,
+    `jest@30.4.2`, `jest-expo@47`), então o risco residual foi aceito e
+    permanece monitorado.
+  - **Feito em:** `022f3c5` (branch `chore/auditoria-dependencias`).
+  - **Pronto quando:** sem alertas críticos e `expo-doctor` limpo. →
+    `expo-doctor` **20/20**, `expo install --check` limpo, `tsc`, lint e
+    **107/107 testes em 10 suites** passam, e `expo export --platform
+    android` passa; `expo export --platform web` falha em
+    `expo-sqlite/web/worker.ts` (wasm), por isso a validação histórica usa
+    Android. **Falta validar no aparelho/Expo Go e no build EAS** o app após
+    o upgrade do SDK 58 — pendência manual.
 
 - [ ] **S-13 · Revisar logs** · `P1` · `S`
   - **O que fazer:** garantir que `console.warn`/`console.error` não
@@ -607,7 +635,7 @@ enquanto a arquitetura não mudar:
 1. **Fechar o risco de dados na nuvem:** S-01 ✅ → S-04 ✅.
 2. **Fechar os fluxos de conta:** S-02 ✅ → S-03 ✅ → S-06 ✅.
 3. **Preparar a loja:** S-05 (⛔ bloqueado pelo acesso ao Play Console; URL de exclusão já publicada).
-4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 (próximo executável) → S-13 → S-14.
+4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 (próximo executável) → S-14.
 5. **Publicar:** S-08 ✅ (Termos publicados e linkados no app; conferir a URL após o push).
 6. **Depois do lançamento:** P2 e P3 conforme prioridade de produto.
 
@@ -647,3 +675,4 @@ Uma tarefa só fecha quando:
 | 21/12/2026 | S-09 concluído (`ff7795e`): política de senha com mínimo de 8 caracteres e bloqueio de senhas comuns/óbvias no cadastro e na troca, sem bloquear login de contas antigas; 103 testes passando em 8 suites; próximo executável é S-10. |
 | 21/12/2026 | S-10 concluído (`8b15b32`): teste de integração com SQLite real cobre exclusão em cascata, isolamento entre contas e limpeza da sessão via `deleteAccount`; 105 testes passando em 9 suites; próximo executável é S-11. |
 | 21/12/2026 | S-11 concluído (`6df701b`): helper de SQLite real compartilhado e testes de integração cobrem isolamento de leitura e escrita entre contas, usuário padrão e conta vazia; 107 testes passando em 10 suites; próximo executável é S-12. |
+| 21/12/2026 | S-12 concluído (`022f3c5`): SDK 58 alinhado (`expo install --fix`), pacotes sem uso removidos, `jest`/`jest-expo`/`@types/jest` em `devDependencies`, 0 vulnerabilidades críticas e 35 residuais aceitas/monitoradas (14 de produção na cadeia de build/config do Expo); `expo-doctor` 20/20, 107 testes passando e `expo export --platform android` ok; próximo executável é S-13. |
