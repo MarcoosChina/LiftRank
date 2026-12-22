@@ -1,11 +1,10 @@
-/// <reference types="node" />
 import * as SecureStore from 'expo-secure-store';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { AsyncStorage } from 'expo-sqlite/kv-store';
-import { DatabaseSync } from 'node:sqlite';
 
 import { migrateDbIfNeeded } from '../db/migrate';
 import { AUTH_STORAGE_KEY, LEGACY_AUTH_STORAGE_KEY, useAuthStore } from '../store/auth-store';
+import { countRows, createTestDb, insertTestUser } from '../test-utils/sqlite';
 import { deleteAccount } from './account-deletion';
 
 jest.mock('expo-crypto', () => {
@@ -43,66 +42,12 @@ const getItemSync = AsyncStorage.getItemSync as jest.Mock;
 const setItemSync = AsyncStorage.setItemSync as jest.Mock;
 const removeItemSync = AsyncStorage.removeItemSync as jest.Mock;
 
-const openDatabases: DatabaseSync[] = [];
+const openDatabases: { close: () => void }[] = [];
 
-function normalizeParams(params: unknown[]) {
-  const values = params.length === 1 && Array.isArray(params[0]) ? params[0] : params;
-  return values as (string | number | null)[];
-}
-
-/** Adaptador mínimo do `expo-sqlite` sobre o SQLite real do Node. */
-function createTestDb() {
-  const raw = new DatabaseSync(':memory:');
-  openDatabases.push(raw);
-
-  const db = {
-    execAsync: async (sql: string) => {
-      raw.exec(sql);
-    },
-    runAsync: async (sql: string, ...params: unknown[]) => {
-      const result = raw.prepare(sql).run(...normalizeParams(params));
-      return {
-        lastInsertRowId: Number(result.lastInsertRowid),
-        changes: Number(result.changes),
-      };
-    },
-    getFirstAsync: async <T>(sql: string, ...params: unknown[]) =>
-      (raw.prepare(sql).get(...normalizeParams(params)) as T | undefined) ?? null,
-    getAllAsync: async <T>(sql: string, ...params: unknown[]) =>
-      raw.prepare(sql).all(...normalizeParams(params)) as T[],
-    withTransactionAsync: async (task: () => Promise<void>) => {
-      raw.exec('BEGIN');
-      try {
-        await task();
-        raw.exec('COMMIT');
-      } catch (error) {
-        raw.exec('ROLLBACK');
-        throw error;
-      }
-    },
-  };
-
-  return { db: db as unknown as SQLiteDatabase, raw };
-}
-
-async function count(db: SQLiteDatabase, sql: string, ...params: (string | number)[]) {
-  const row = await db.getFirstAsync<{ n: number }>(sql, ...params);
-  return row?.n ?? 0;
-}
-
-async function insertUser(db: SQLiteDatabase, name: string, email: string) {
-  const result = await db.runAsync(
-    `INSERT INTO users (name, email, password, password_hash, password_salt, password_algo, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    name,
-    email,
-    '',
-    '',
-    '',
-    '',
-    1,
-  );
-  return result.lastInsertRowId;
+function openTestDb() {
+  const testDb = createTestDb();
+  openDatabases.push(testDb);
+  return testDb.db;
 }
 
 async function seedUserData(
@@ -184,7 +129,7 @@ describe('deleteAccount (SQLite real)', () => {
   });
 
   it('apaga dados em cascata, preserva outra conta e limpa a sessão', async () => {
-    const { db } = createTestDb();
+    const db = openTestDb();
     await migrateDbIfNeeded(db);
 
     const strength = await db.getFirstAsync<{ id: number }>(
@@ -195,8 +140,8 @@ describe('deleteAccount (SQLite real)', () => {
     );
     if (!strength || !cardio) throw new Error('catálogo de exercícios não foi semeado');
 
-    const anaId = await insertUser(db, 'Ana', 'ana@example.com');
-    const brunoId = await insertUser(db, 'Bruno', 'bruno@example.com');
+    const anaId = await insertTestUser(db, 'Ana', 'ana@example.com');
+    const brunoId = await insertTestUser(db, 'Bruno', 'bruno@example.com');
     const anaSessionId = await seedUserData(db, anaId, '2026-12-01', strength.id, cardio.id);
     const brunoSessionId = await seedUserData(db, brunoId, '2026-12-01', strength.id, cardio.id);
 
@@ -211,23 +156,23 @@ describe('deleteAccount (SQLite real)', () => {
     const result = await deleteAccount(db, anaId);
 
     expect(result).toEqual({ success: true });
-    expect(await count(db, 'SELECT COUNT(*) AS n FROM users WHERE id = ?', anaId)).toBe(0);
-    expect(await count(db, 'SELECT COUNT(*) AS n FROM plan WHERE user_id = ?', anaId)).toBe(0);
-    expect(await count(db, 'SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?', anaId)).toBe(0);
-    expect(await count(db, 'SELECT COUNT(*) AS n FROM sets WHERE session_id = ?', anaSessionId)).toBe(0);
-    expect(await count(db, 'SELECT COUNT(*) AS n FROM cardio WHERE session_id = ?', anaSessionId)).toBe(0);
+    expect(await countRows(db, 'SELECT COUNT(*) AS n FROM users WHERE id = ?', anaId)).toBe(0);
+    expect(await countRows(db, 'SELECT COUNT(*) AS n FROM plan WHERE user_id = ?', anaId)).toBe(0);
+    expect(await countRows(db, 'SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?', anaId)).toBe(0);
+    expect(await countRows(db, 'SELECT COUNT(*) AS n FROM sets WHERE session_id = ?', anaSessionId)).toBe(0);
+    expect(await countRows(db, 'SELECT COUNT(*) AS n FROM cardio WHERE session_id = ?', anaSessionId)).toBe(0);
 
     // Nenhuma linha órfã da Ana sobrou nas tabelas filhas.
-    expect(await count(db, 'SELECT COUNT(*) AS n FROM sets')).toBe(2);
-    expect(await count(db, 'SELECT COUNT(*) AS n FROM cardio')).toBe(1);
+    expect(await countRows(db, 'SELECT COUNT(*) AS n FROM sets')).toBe(2);
+    expect(await countRows(db, 'SELECT COUNT(*) AS n FROM cardio')).toBe(1);
 
     // A conta e os dados do Bruno continuam intactos.
-    expect(await count(db, 'SELECT COUNT(*) AS n FROM users WHERE id = ?', brunoId)).toBe(1);
-    expect(await count(db, 'SELECT COUNT(*) AS n FROM plan WHERE user_id = ?', brunoId)).toBe(1);
-    expect(await count(db, 'SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?', brunoId)).toBe(1);
-    expect(await count(db, 'SELECT COUNT(*) AS n FROM sets WHERE session_id = ?', brunoSessionId)).toBe(2);
-    expect(await count(db, 'SELECT COUNT(*) AS n FROM cardio WHERE session_id = ?', brunoSessionId)).toBe(1);
-    expect(await count(db, 'SELECT COUNT(*) AS n FROM exercises')).toBe(27);
+    expect(await countRows(db, 'SELECT COUNT(*) AS n FROM users WHERE id = ?', brunoId)).toBe(1);
+    expect(await countRows(db, 'SELECT COUNT(*) AS n FROM plan WHERE user_id = ?', brunoId)).toBe(1);
+    expect(await countRows(db, 'SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?', brunoId)).toBe(1);
+    expect(await countRows(db, 'SELECT COUNT(*) AS n FROM sets WHERE session_id = ?', brunoSessionId)).toBe(2);
+    expect(await countRows(db, 'SELECT COUNT(*) AS n FROM cardio WHERE session_id = ?', brunoSessionId)).toBe(1);
+    expect(await countRows(db, 'SELECT COUNT(*) AS n FROM exercises')).toBe(27);
 
     expect(useAuthStore.getState()).toMatchObject({
       status: 'unauthenticated',
@@ -241,7 +186,7 @@ describe('deleteAccount (SQLite real)', () => {
   });
 
   it('mantém a sessão e os dados quando a conta não existe', async () => {
-    const { db } = createTestDb();
+    const db = openTestDb();
     await migrateDbIfNeeded(db);
 
     const strength = await db.getFirstAsync<{ id: number }>(
@@ -252,7 +197,7 @@ describe('deleteAccount (SQLite real)', () => {
     );
     if (!strength || !cardio) throw new Error('catálogo de exercícios não foi semeado');
 
-    const brunoId = await insertUser(db, 'Bruno', 'bruno@example.com');
+    const brunoId = await insertTestUser(db, 'Bruno', 'bruno@example.com');
     const brunoSessionId = await seedUserData(db, brunoId, '2026-12-01', strength.id, cardio.id);
 
     await useAuthStore.getState().signIn({
@@ -264,11 +209,11 @@ describe('deleteAccount (SQLite real)', () => {
     const result = await deleteAccount(db, 9999);
 
     expect(result).toEqual({ success: false, error: 'Conta não encontrada.' });
-    expect(await count(db, 'SELECT COUNT(*) AS n FROM users WHERE id = ?', brunoId)).toBe(1);
-    expect(await count(db, 'SELECT COUNT(*) AS n FROM plan WHERE user_id = ?', brunoId)).toBe(1);
-    expect(await count(db, 'SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?', brunoId)).toBe(1);
-    expect(await count(db, 'SELECT COUNT(*) AS n FROM sets WHERE session_id = ?', brunoSessionId)).toBe(2);
-    expect(await count(db, 'SELECT COUNT(*) AS n FROM cardio WHERE session_id = ?', brunoSessionId)).toBe(1);
+    expect(await countRows(db, 'SELECT COUNT(*) AS n FROM users WHERE id = ?', brunoId)).toBe(1);
+    expect(await countRows(db, 'SELECT COUNT(*) AS n FROM plan WHERE user_id = ?', brunoId)).toBe(1);
+    expect(await countRows(db, 'SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?', brunoId)).toBe(1);
+    expect(await countRows(db, 'SELECT COUNT(*) AS n FROM sets WHERE session_id = ?', brunoSessionId)).toBe(2);
+    expect(await countRows(db, 'SELECT COUNT(*) AS n FROM cardio WHERE session_id = ?', brunoSessionId)).toBe(1);
     expect(useAuthStore.getState().status).toBe('authenticated');
     expect(secureStore.has(AUTH_STORAGE_KEY)).toBe(true);
   });
