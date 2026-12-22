@@ -8,7 +8,13 @@ import { PrimaryButton } from '@/components/primary-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { ARCADE_COLORS, Fonts, Spacing } from '@/constants/theme';
-import { APP_VERSION, openFeedback, openPrivacyPolicy, SUPPORT_EMAIL } from '@/utils/app-links';
+import {
+  APP_VERSION,
+  openFeedback,
+  openPrivacyPolicy,
+  openTermsOfUse,
+  SUPPORT_EMAIL,
+} from '@/utils/app-links';
 
 /**
  * Tela secundária do drawer: identidade do app, transparência sobre os dados
@@ -26,6 +32,12 @@ export default function SobreScreen() {
   function handlePrivacy() {
     openPrivacyPolicy().catch((error) => {
       if (__DEV__) console.warn('[sobre] falha ao abrir privacidade', error);
+    });
+  }
+
+  function handleTerms() {
+    openTermsOfUse().catch((error) => {
+      if (__DEV__) console.warn('[sobre] falha ao abrir termos de uso', error);
     });
   }
 
@@ -84,6 +96,7 @@ export default function SobreScreen() {
               EM BREVE · disponível quando o app for publicado
             </ThemedText>
             <PrimaryButton label="POLÍTICA DE PRIVACIDADE" tone="gold" onPress={handlePrivacy} />
+            <PrimaryButton label="TERMOS DE USO" tone="gold" onPress={handleTerms} />
             <ThemedText type="code" style={styles.email}>
               {SUPPORT_EMAIL}
             </ThemedText>
