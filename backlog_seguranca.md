@@ -19,11 +19,12 @@ status e critério de conclusão.
 > Motivo: depende do seu acesso ao Play Console e do AAB de produção. As
 > respostas estão preparadas no item S-05 abaixo, a política está publicada
 > e a página web de exclusão já está no ar. Enquanto o Console não estiver
-> disponível, o próximo item executável é **S-10 — Testes de exclusão de
-> conta** (`P1`, `S`), seguido de **S-11 — Testes de isolamento entre
-> contas**. A política de senha foi endurecida (S-09), os Termos de Uso já
-> foram publicados e linkados no app (S-08), e a sessão está persistida no
-> SecureStore (S-20).
+> disponível, o próximo item executável é **S-11 — Testes de isolamento
+> entre contas** (`P1`, `S`), seguido de **S-12 — Auditoria de
+> dependências**. A exclusão de conta ganhou testes de cascata e isolamento
+> com SQLite real (S-10), a política de senha foi endurecida (S-09), os
+> Termos de Uso já foram publicados e linkados no app (S-08), e a sessão
+> está persistida no SecureStore (S-20).
 
 ## Como ler
 
@@ -40,10 +41,10 @@ status e critério de conclusão.
 | Urgência | Feitos | Total |
 |---|---|---|
 | P0 | 5 | 6 |
-| P1 | 3 | 8 |
+| P1 | 4 | 8 |
 | P2 | 1 | 8 |
 | P3 | 0 | 5 |
-| **Geral** | **9** | **27** |
+| **Geral** | **10** | **27** |
 
 ## Índice
 
@@ -58,7 +59,7 @@ status e critério de conclusão.
 | **S-07** | Migrar o hash de senha para um KDF lento | P1 | M | ✅ feito (`620670b`, ajustes `9153fc1`, `8a458b9`) |
 | **S-08** | Publicar Termos de Uso | P1 | S | ✅ feito (`f9c89e7`) |
 | **S-09** | Endurecer a política de senha | P1 | S | ✅ feito (`ff7795e`) |
-| **S-10** | Testes de exclusão de conta | P1 | S | ⏳ |
+| **S-10** | Testes de exclusão de conta | P1 | S | ✅ feito (`8b15b32`) |
 | **S-11** | Testes de isolamento entre contas | P1 | S | ⏳ |
 | **S-12** | Auditoria de dependências | P1 | S | ⏳ |
 | **S-13** | Revisar logs | P1 | S | ⏳ |
@@ -347,11 +348,32 @@ status e critério de conclusão.
     aparelho/Expo Go** a recusa de senha curta/óbvia no cadastro e na troca
     e o login de conta antiga com senha curta (pendência manual).
 
-- [ ] **S-10 · Testes de exclusão de conta** · `P1` · `S`
-  - **O que fazer:** teste garantindo que apagar o usuário remove
-    `plan`, `sessions`, `sets` e `cardio` (cascata), limpa a sessão e não
-    afeta outro usuário.
-  - **Pronto quando:** teste passa em `npx jest --ci`.
+- [x] **S-10 · Testes de exclusão de conta** · `P1` · `S` · ✅
+  - **Por quê:** os testes de `deleteUser` usavam banco mockado e não
+    provavam a cascata real, a preservação de outra conta nem a limpeza da
+    sessão no fluxo do drawer.
+  - **O que foi feito:**
+    - `deleteAccount(db, userId)` em
+      `LiftRankApp/src/utils/account-deletion.ts`: chama `deleteUser` e só
+      então `useAuthStore.getState().signOut()`; o `app-drawer.tsx` passou a
+      usar o helper.
+    - `LiftRankApp/src/utils/account-deletion.test.ts`: teste de integração
+      com SQLite real em memória (`node:sqlite`), schema v5 via
+      `migrateDbIfNeeded` e `PRAGMA foreign_keys = ON`. Cria duas contas com
+      plano, sessão, séries e cardio; exclui uma e confere:
+      - remoção em cascata de `plan`, `sessions`, `sets` e `cardio`, sem
+        linhas órfãs;
+      - preservação da outra conta e do catálogo de exercícios;
+      - limpeza do estado e do SecureStore (`signOut`);
+      - manutenção da sessão e dos dados quando a conta não existe.
+  - **Decisão registrada:** o teste usa SQLite real (não mock) para
+    comprovar `ON DELETE CASCADE`; a limpeza da sessão ficou centralizada em
+    `deleteAccount` e só ocorre após exclusão bem-sucedida.
+  - **Feito em:** `8b15b32` (branch `feature/testes-exclusao-conta`).
+  - **Pronto quando:** teste passa em `npx jest --ci`. → `tsc`, lint e
+    **105/105 testes em 9 suites** passam; **falta validar no
+    aparelho/Expo Go** o fluxo de exclusão pelo drawer (dupla confirmação,
+    retorno ao login e preservação de outra conta) — pendência manual.
 
 - [ ] **S-11 · Testes de isolamento entre contas** · `P1` · `S`
   - **O que fazer:** dois usuários no mesmo banco; verificar que consultas
@@ -557,7 +579,7 @@ enquanto a arquitetura não mudar:
 1. **Fechar o risco de dados na nuvem:** S-01 ✅ → S-04 ✅.
 2. **Fechar os fluxos de conta:** S-02 ✅ → S-03 ✅ → S-06 ✅.
 3. **Preparar a loja:** S-05 (⛔ bloqueado pelo acesso ao Play Console; URL de exclusão já publicada).
-4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 (próximo executável) → S-11 → S-12 → S-13 → S-14.
+4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 (próximo executável) → S-12 → S-13 → S-14.
 5. **Publicar:** S-08 ✅ (Termos publicados e linkados no app; conferir a URL após o push).
 6. **Depois do lançamento:** P2 e P3 conforme prioridade de produto.
 
@@ -595,3 +617,4 @@ Uma tarefa só fecha quando:
 | 18/12/2026 | S-20 concluído (`135a579`): sessão mínima versionada no `expo-secure-store` (conta só `userId`; convidado só modo), migração/remoção do `kv-store`, restauração única validada no SQLite, splash sem piscar login, `Stack.Protected` e limpeza no logout; 78 testes passando; próximo executável é S-08. |
 | 21/12/2026 | S-08 concluído (`f9c89e7`): Termos de Uso publicados em `docs/termos.html`, link no rodapé da política e botão na tela Sobre; 78 testes passando; próximo executável é S-09. |
 | 21/12/2026 | S-09 concluído (`ff7795e`): política de senha com mínimo de 8 caracteres e bloqueio de senhas comuns/óbvias no cadastro e na troca, sem bloquear login de contas antigas; 103 testes passando em 8 suites; próximo executável é S-10. |
+| 21/12/2026 | S-10 concluído (`8b15b32`): teste de integração com SQLite real cobre exclusão em cascata, isolamento entre contas e limpeza da sessão via `deleteAccount`; 105 testes passando em 9 suites; próximo executável é S-11. |

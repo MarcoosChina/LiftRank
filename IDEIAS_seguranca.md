@@ -223,6 +223,8 @@ depende de funcionalidades e tecnologias adotadas.
 - **#18 Exclusão de dados:** ✅ exclusão de conta no drawer remove o
   usuário e apaga plano, sessões, séries e cardio em cascata; também há
   exclusão de sessões de treino, logout e página web de exclusão (S-06).
+  Cascata, isolamento e limpeza de sessão cobertos por teste com SQLite
+  real (S-10, `8b15b32`).
 - **#19 Retenção:** ⚠️ parcialmente definida na política (S-04) por
   categoria; falta formalizar o descarte como processo interno (S-18).
 - **#20 Contratos com operadores:** hoje não há operador de dados
@@ -659,10 +661,13 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 
 ### Fase 8 --- Auditoria e lançamento
 
-- [ ] Testar autenticação e alteração de senha.
+- [~] Testar autenticação e alteração de senha. → Testes unitários de
+  login, troca e política de senha (S-03/S-07/S-09); falta validação manual
+  no aparelho.
 - [ ] Testar isolamento entre usuários.
 - [ ] Testar APIs e operações privilegiadas.
-- [ ] Testar exclusão e exportação.
+- [~] Testar exclusão e exportação. → Exclusão em cascata coberta com SQLite
+  real (S-10); falta teste de exportação e validação manual do fluxo.
 - [ ] Testar backups e restauração.
 - [ ] Revisar dependências e configurações.
 - [ ] Revisar documentos jurídicos.
@@ -692,7 +697,10 @@ antes de identificar a arquitetura e fazer cópias de segurança.
   expiração/renovação de sessão (S-16) e bloqueio por tentativas.
 - [~] RLS ou autorização equivalente em todas as tabelas/recursos
   expostos. → Hoje: filtro por `user_id` no SQLite; sem RLS.
-- [ ] Testes de isolamento entre usuários. (Não há testes específicos.)
+- [ ] Testes de isolamento entre usuários. (Próximo: S-11.)
+- [x] Exclusão de conta em cascata testada. → Teste de integração com SQLite
+  real apaga plano, sessões, séries e cardio, preserva outra conta e limpa a
+  sessão (S-10, `8b15b32`).
 - [x] Segredos fora do aplicativo. → Não há chaves/segredos no bundle.
 - [x] Backup do sistema desativado. → `android.allowBackup: false`
   (commit `8fc85f6`).
@@ -844,19 +852,20 @@ o `expo-secure-store`, com restauração na abertura, splash sem piscar o login,
 rotas protegidas e limpeza no logout (S-20); Termos de Uso publicados e
 linkados no app e na política (S-08); política de senha com mínimo de 8
 caracteres e bloqueio de senhas comuns/óbvias no cadastro e na troca, sem
-bloquear contas antigas (S-09).
+bloquear contas antigas (S-09); exclusão de conta coberta por teste de
+integração com SQLite real (cascata, isolamento e limpeza de sessão, S-10).
 
 1. Preencher a Play Console (S-05, bloqueado por acesso), copiando a URL da
    página de exclusão.
-2. Endurecer autenticação local (S-10/S-11 testes, S-12 dependências,
-   S-13 logs, S-14 exportação, S-15 bloqueio por tentativas, S-16
-   expiração/biometria conforme prioridade).
+2. Endurecer autenticação local (S-11 testes de isolamento, S-12
+   dependências, S-13 logs, S-14 exportação, S-15 bloqueio por tentativas,
+   S-16 expiração/biometria conforme prioridade).
 3. Só então avaliar backend/RLS/pagamentos/IA (S-23 e seguintes).
 
 **6. Testes necessários**
 
-- Isolamento entre duas contas locais.
-- Exclusão de conta e exportação de dados.
+- Isolamento entre duas contas locais (S-11).
+- Exclusão de conta (S-10) e exportação de dados.
 - Fluxo de login/alteração de senha, política de senha (S-09) e bloqueio por
   tentativas.
 - Regressão funcional (`tsc`, `lint`, `jest`, `expo export`).
