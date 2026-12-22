@@ -192,6 +192,11 @@ depende de funcionalidades e tecnologias adotadas.
 - Nenhuma operação sensível confia apenas em validações feitas no
   aplicativo.
 
+> **Hoje:** o isolamento é local, feito nas consultas SQLite por `user_id`.
+> Os testes de integração com SQLite real (S-11, `6df701b`) cobrem leitura e
+> escrita entre duas contas, o usuário padrão (`user_id = 1`) e uma conta
+> vazia; falta validar a troca de contas na interface no aparelho.
+
 ### 2.2 LGPD e privacidade
 
 | Nº | Elemento | Prioridade | Implementação prevista |
@@ -330,9 +335,10 @@ Cuidados de produto:
   log estruturado nem de produção.
 - **#33 Monitoramento:** ❌ não existe.
 - **#34 Resposta a incidentes:** ❌ não documentada.
-- **#36 Testes de segurança:** há 56 testes funcionais (`jest`), `tsc`,
-  `lint` e `expo export`; **não há** testes específicos de isolamento
-  entre contas, rate limit ou autorização.
+- **#36 Testes de segurança:** há 107 testes (`jest`) em 10 suites, `tsc`,
+  `lint` e `expo export`, incluindo testes de integração com SQLite real para
+  exclusão de conta (S-10) e isolamento entre contas (S-11); **não há** testes
+  de rate limit ou autorização de backend (não há backend).
 - **#37 Revisão de código:** há fluxo de branch/merge definido no
   `CONVENTIONS.md`.
 - **#38 Privilégios administrativos:** não há painel/admin nem backend.
@@ -423,7 +429,9 @@ chaves, relacionamentos, restrições, índices e políticas.
 **Hoje:** não há RLS, porque não há Supabase nem servidor. O isolamento é
 feito nas consultas SQLite, que filtram por `user_id` (o convidado usa
 `user_id = 1`). Como o banco fica no aparelho, alguém com acesso físico
-ao dispositivo poderia manipulá-lo — não há barreira de servidor.
+ao dispositivo poderia manipulá-lo — não há barreira de servidor. Os testes
+de integração do S-11 (`6df701b`) cobrem leitura e escrita entre contas e o
+usuário padrão.
 
 **Se Supabase for adotado:** habilitar RLS em todas as tabelas acessíveis
 por clientes; criar políticas de leitura, inserção, atualização e
@@ -575,7 +583,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
   consultas SQLite filtram por `user_id`.
 - [ ] Habilitar e revisar RLS, se usar Supabase.
 - [ ] Implementar MFA para administradores.
-- [ ] Testar isolamento entre duas contas.
+- [x] Testar isolamento entre duas contas. → Testes de integração com SQLite
+  real cobrem leitura e escrita entre duas contas, o usuário padrão e uma
+  conta vazia (S-11, `6df701b`).
 
 > **Hoje:** cadastro, login, alteração de senha autenticada (exige a
 > senha atual), logout, exclusão de conta e restauração de sessão via
@@ -664,7 +674,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [~] Testar autenticação e alteração de senha. → Testes unitários de
   login, troca e política de senha (S-03/S-07/S-09); falta validação manual
   no aparelho.
-- [ ] Testar isolamento entre usuários.
+- [~] Testar isolamento entre usuários. → Testes de integração com SQLite
+  real cobrem leitura e escrita entre contas e o usuário padrão (S-11,
+  `6df701b`); falta validação manual na interface.
 - [ ] Testar APIs e operações privilegiadas.
 - [~] Testar exclusão e exportação. → Exclusão em cascata coberta com SQLite
   real (S-10); falta teste de exportação e validação manual do fluxo.
@@ -697,7 +709,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
   expiração/renovação de sessão (S-16) e bloqueio por tentativas.
 - [~] RLS ou autorização equivalente em todas as tabelas/recursos
   expostos. → Hoje: filtro por `user_id` no SQLite; sem RLS.
-- [ ] Testes de isolamento entre usuários. (Próximo: S-11.)
+- [x] Testes de isolamento entre usuários. → Testes de integração com SQLite
+  real cobrem leitura e escrita entre contas, usuário padrão e conta vazia
+  (S-11, `6df701b`); falta validação manual na interface.
 - [x] Exclusão de conta em cascata testada. → Teste de integração com SQLite
   real apaga plano, sessões, séries e cardio, preserva outra conta e limpa a
   sessão (S-10, `8b15b32`).
@@ -853,18 +867,21 @@ rotas protegidas e limpeza no logout (S-20); Termos de Uso publicados e
 linkados no app e na política (S-08); política de senha com mínimo de 8
 caracteres e bloqueio de senhas comuns/óbvias no cadastro e na troca, sem
 bloquear contas antigas (S-09); exclusão de conta coberta por teste de
-integração com SQLite real (cascata, isolamento e limpeza de sessão, S-10).
+integração com SQLite real (cascata, isolamento e limpeza de sessão, S-10);
+isolamento de leitura e escrita entre contas coberto por testes de integração
+com SQLite real, incluindo usuário padrão e conta vazia (S-11).
 
 1. Preencher a Play Console (S-05, bloqueado por acesso), copiando a URL da
    página de exclusão.
-2. Endurecer autenticação local (S-11 testes de isolamento, S-12
-   dependências, S-13 logs, S-14 exportação, S-15 bloqueio por tentativas,
-   S-16 expiração/biometria conforme prioridade).
+2. Endurecer autenticação local (S-12 dependências, S-13 logs, S-14
+   exportação, S-15 bloqueio por tentativas, S-16 expiração/biometria
+   conforme prioridade).
 3. Só então avaliar backend/RLS/pagamentos/IA (S-23 e seguintes).
 
 **6. Testes necessários**
 
-- Isolamento entre duas contas locais (S-11).
+- Isolamento entre duas contas locais (S-11, coberto em `6df701b`; falta
+  validação manual na interface).
 - Exclusão de conta (S-10) e exportação de dados.
 - Fluxo de login/alteração de senha, política de senha (S-09) e bloqueio por
   tentativas.

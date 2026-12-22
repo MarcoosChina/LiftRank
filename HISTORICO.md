@@ -19,6 +19,7 @@
 - [Etapa 12 — Termos de Uso publicados (S-08)](#etapa-12--termos-de-uso-publicados-s-08)
 - [Etapa 13 — Política de senha endurecida (S-09)](#etapa-13--política-de-senha-endurecida-s-09)
 - [Etapa 14 — Testes de exclusão de conta (S-10)](#etapa-14--testes-de-exclusão-de-conta-s-10)
+- [Etapa 15 — Testes de isolamento entre contas (S-11)](#etapa-15--testes-de-isolamento-entre-contas-s-11)
 
 ---
 
@@ -903,13 +904,76 @@ intacta ou que a sessão era limpa no fluxo do drawer.
 
 ---
 
+## Etapa 15 — Testes de isolamento entre contas (S-11)
+
+**Período:** dezembro de 2026
+**Branch:** `feature/testes-isolamento-contas`
+**Commits:** `6df701b` (testes e helper) + commit de documentação
+
+### 1. O problema
+
+As consultas SQLite filtram por `user_id`, mas não havia um teste específico
+garantindo que uma conta não lê nem altera os dados de outra. O teste de
+exclusão do S-10 também tinha o próprio adaptador de SQLite, que seria
+duplicado nos novos testes.
+
+### 2. A decisão
+
+- **Helper compartilhado de banco de teste:** extrair para
+  `src/test-utils/sqlite.ts` o adaptador mínimo da API assíncrona do
+  `expo-sqlite` sobre o SQLite real do Node (`node:sqlite`), com
+  `createTestDb`, `countRows`, `insertTestUser` e suporte a transações.
+- **Refatorar o teste do S-10:** `account-deletion.test.ts` passou a usar o
+  helper, sem duplicar o adaptador.
+- **Teste de integração de isolamento:** `src/db/account-isolation.test.ts`
+  cria o schema v5 com `migrateDbIfNeeded` em memória e cobre leitura e
+  escrita entre duas contas, o usuário padrão (`user_id = 1`) e uma conta
+  vazia.
+- **Escritas incluídas:** além das consultas, os testes exercitam
+  `addToPlan`, `addSet`, `addCardio`, `savePlanChanges` e `deleteSession`
+  para provar que uma conta não altera nem apaga dados da outra.
+
+### 3. O que foi entregue
+
+- `LiftRankApp/src/test-utils/sqlite.ts`: adaptador compartilhado para testes
+  de integração com SQLite real.
+- `LiftRankApp/src/utils/account-deletion.test.ts`: refatorado para usar o
+  helper.
+- `LiftRankApp/src/db/account-isolation.test.ts`: dois testes de integração
+  com SQLite real:
+  - isolamento de plano, séries, cardio, sessões, último set, progressão,
+    estatísticas, volume diário e resumo semanal entre duas contas, incluindo
+    chamadas sem `userId` (usuário padrão) e escritas que não afetam a outra
+    conta;
+  - conta vazia sem vazamento de dados de uma conta com registros.
+- `backlog_seguranca.md` (S-11 concluído, progresso 11/27 e P1 5/8, próximo
+  executável S-12), `IDEIAS_seguranca.md` e este histórico.
+
+### 4. Como foi validado
+
+- `npx tsc --noEmit` → exit 0.
+- `npx expo lint` → exit 0.
+- `npx jest --ci` → 107/107 (10 suites).
+- **Pendência manual:** validar no aparelho/Expo Go a troca entre duas contas
+  na interface e a ausência de dados cruzados entre elas, junto com a
+  validação manual do fluxo de exclusão do S-10.
+
+### 5. Próximos passos
+
+1. Validar no aparelho/Expo Go a troca de contas e o fluxo de exclusão.
+2. S-05: Play Console (bloqueado pelo acesso).
+3. Próximo item executável: S-12 (auditoria de dependências), seguido de
+   S-13 (revisão de logs).
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
-4. **Validação:** tipos, lint e 105 testes (9 suites).
-5. **Próximo passo:** preencher o Play Console (S-05), concluir o isolamento entre contas (S-11) e os demais itens P1 e lançar.
+4. **Validação:** tipos, lint e 107 testes (10 suites).
+5. **Próximo passo:** preencher o Play Console (S-05), concluir a auditoria de dependências (S-12) e os demais itens P1 e lançar.
 
 ## Glossário rápido
 
