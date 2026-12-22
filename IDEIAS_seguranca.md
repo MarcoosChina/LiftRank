@@ -69,10 +69,10 @@ convidado.
 | Backup do sistema (Android) desativado | ✅ |
 | Verificação de e-mail | ❌ |
 | Exclusão de conta | ✅ (drawer, dupla confirmação, cascata) |
-| Rate limiting / bloqueio de tentativas | ❌ |
+| Rate limiting / bloqueio de tentativas | ✅ (S-15; atraso progressivo no login local, sem backend) |
 | Criptografia do SQLite em repouso | ❌ |
 | Backups automáticos (servidor) | ❌ (há exportação manual) |
-| Termos de Uso | ❌ |
+| Termos de Uso | ✅ (S-08) |
 | Pagamentos e IA | ❌ (planejados) |
 
 ------------------------------------------------------------------------
@@ -156,8 +156,9 @@ depende de funcionalidades e tecnologias adotadas.
 #### Situação atual do LiftRank — 2.1
 
 - **#1 Autenticação segura:** login local funciona e a sessão é persistida no
-  `expo-secure-store` (S-20), mas **não há** verificação de e-mail,
-  expiração/renovação de sessão nem bloqueio por tentativas. Novas senhas
+  `expo-secure-store` (S-20); o login aplica atraso progressivo após 5 falhas
+  seguidas (S-15), mas **não há** verificação de e-mail nem
+  expiração/renovação de sessão. Novas senhas
   exigem mínimo de 8 caracteres e bloqueio de senhas comuns/óbvias no
   cadastro e na troca (S-09); contas antigas com senha curta continuam
   entrando. Sem backend/tokens, a sessão é só o vínculo local validado
@@ -177,8 +178,10 @@ depende de funcionalidades e tecnologias adotadas.
   é um equilíbrio assumido para JS/Hermes porque o `expo-crypto` do SDK 58
   não tem PBKDF2 nativo, e aumentar o custo exige nova versão de algoritmo.
 - **#6 SQL Injection:** ✅ as consultas usam parâmetros (`?`).
-- **#8 Rate limiting:** ❌ não existe; o login local não tem bloqueio
-  por tentativas.
+- **#8 Rate limiting:** ✅ no login local (S-15, `a373d50`): após 5 falhas
+  seguidas, atraso progressivo de 5 s a 30 s (com teto e sem bloqueio
+  permanente), contador em memória/`kv-store` zerado no sucesso e
+  contagem regressiva na tela. Não há API/backend para limitar.
 - **#9 Proteção de APIs:** não se aplica — não há API.
 - **#10 Auditoria de dependências:** ✅ feita no S-12 (`022f3c5`):
   `expo-doctor` 20/20, SDK 58 alinhado, pacotes sem uso removidos e **0
@@ -350,14 +353,14 @@ Cuidados de produto:
   ou conteúdo de treino). Não há log estruturado nem de produção.
 - **#33 Monitoramento:** ❌ não existe.
 - **#34 Resposta a incidentes:** ❌ não documentada.
-- **#36 Testes de segurança:** há 114 testes (`jest`) em 11 suites, `tsc`,
+- **#36 Testes de segurança:** há 120 testes (`jest`) em 12 suites, `tsc`,
   `lint` e `expo export --platform android`, incluindo testes de integração
   com SQLite real para exclusão de conta (S-10) e isolamento entre contas
-  (S-11) e testes unitários do helper de exportação (S-14); **não há**
-  testes de rate limit ou autorização de backend (não há backend). A
-  auditoria de dependências (S-12) deixou `expo-doctor` 20/20 e 0
-  vulnerabilidades críticas, com 36 alertas residuais aceitos e
-  monitorados.
+  (S-11), testes unitários do helper de exportação (S-14) e do atraso
+  progressivo do login (S-15); **não há** testes de autorização de backend
+  (não há backend). A auditoria de dependências (S-12) deixou
+  `expo-doctor` 20/20 e 0 vulnerabilidades críticas, com 36 alertas
+  residuais aceitos e monitorados.
 - **#37 Revisão de código:** há fluxo de branch/merge definido no
   `CONVENTIONS.md`.
 - **#38 Privilégios administrativos:** não há painel/admin nem backend.
@@ -611,13 +614,16 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 > SecureStore já existem; não há reset por e-mail (o app é local). Novas
 > senhas exigem mínimo de 8 caracteres e não podem ser comuns/óbvias (S-09).
 > O hash usa PBKDF2-HMAC-SHA256 com 10 mil iterações (S-07) e contas antigas
-> migram no login. Faltam verificação de e-mail, expiração/renovação de sessão
-> (S-16) e bloqueio por tentativas.
+> migram no login. O login aplica atraso progressivo após 5 falhas seguidas
+> (S-15). Faltam verificação de e-mail e expiração/renovação de sessão
+> (S-16).
 
 ### Fase 3 --- APIs e integridade
 
 - [ ] Validar entradas no servidor.
-- [ ] Implementar rate limiting.
+- [x] Implementar rate limiting. → Login local com atraso progressivo após 5
+  falhas seguidas (S-15, `a373d50`), contador em memória/`kv-store` e sem
+  bloqueio permanente; não há API/backend para limitar.
 - [ ] Revisar CORS e CSP onde aplicáveis.
 - [ ] Avaliar CSRF conforme o mecanismo de autenticação.
 - [ ] Proteger endpoints e operações privilegiadas.
@@ -697,8 +703,8 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 ### Fase 8 --- Auditoria e lançamento
 
 - [~] Testar autenticação e alteração de senha. → Testes unitários de
-  login, troca e política de senha (S-03/S-07/S-09); falta validação manual
-  no aparelho.
+  login, troca, política de senha (S-03/S-07/S-09) e atraso progressivo
+  (S-15, `a373d50`); falta validação manual no aparelho.
 - [~] Testar isolamento entre usuários. → Testes de integração com SQLite
   real cobrem leitura e escrita entre contas e o usuário padrão (S-11,
   `6df701b`); falta validação manual na interface.
@@ -732,10 +738,11 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 ### Segurança
 
 - [~] Autenticação segura. → Login local com PBKDF2-HMAC-SHA256 + salt
-  (S-07), política de senha no cadastro/troca (S-09) e sessão mínima
-  persistida no `expo-secure-store` com restauração e rotas protegidas
-  (S-20), sem backend/tokens. Faltam verificação de e-mail,
-  expiração/renovação de sessão (S-16) e bloqueio por tentativas.
+  (S-07), política de senha no cadastro/troca (S-09), atraso progressivo
+  após 5 falhas seguidas (S-15) e sessão mínima persistida no
+  `expo-secure-store` com restauração e rotas protegidas (S-20), sem
+  backend/tokens. Faltam verificação de e-mail e expiração/renovação de
+  sessão (S-16).
 - [~] RLS ou autorização equivalente em todas as tabelas/recursos
   expostos. → Hoje: filtro por `user_id` no SQLite; sem RLS.
 - [x] Testes de isolamento entre usuários. → Testes de integração com SQLite
@@ -747,7 +754,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [x] Segredos fora do aplicativo. → Não há chaves/segredos no bundle.
 - [x] Backup do sistema desativado. → `android.allowBackup: false`
   (commit `8fc85f6`).
-- [ ] Rate limiting. (Não existe.)
+- [x] Rate limiting. → Login local com atraso progressivo após 5 falhas
+  seguidas (S-15, `a373d50`), zerado no sucesso e sem bloqueio permanente;
+  não há API/backend para limitar.
 - [~] HTTPS e validação das APIs. → Não há API; a única URL externa é
   HTTPS (GitHub Pages).
 - [ ] MFA administrativo. (Não há painel administrativo.)
@@ -875,7 +884,7 @@ Backend: nenhum. Nuvem: nenhuma. Autenticação externa: nenhuma.
 | Alta | Reset de senha local não prova posse do e-mail (qualquer um com acesso ao aparelho troca a senha). → **Resolvido no S-03** (`resetPassword` removido; troca exige a senha atual). |
 | Alta | Sem exclusão de conta no app; a Play Store exige esse fluxo. → **Resolvido no S-02** (`deleteUser` + drawer). |
 | Média | Banco SQLite não criptografado em repouso; acesso físico ao aparelho expõe os dados. |
-| Média | Sem verificação de e-mail, expiração de sessão ou bloqueio por tentativas. |
+| Média | Sem verificação de e-mail ou expiração de sessão; o login local tem atraso progressivo após 5 falhas (S-15). |
 | Baixa | Sem backup automático de servidor (existe exportação manual); o backup do sistema Android está desativado. |
 | Baixa | Termos de Uso publicados (S-08); restam pendências de processo (mapa LGPD, retenção e resposta a incidentes). |
 
@@ -911,12 +920,15 @@ com todas as 21 chamadas `console.*` do app restritas a `__DEV__` e sem dados
 sensíveis; exportação de backup revisada no S-14 (`e81f7de`), com aviso via
 `ConfirmDialog`, arquivos `liftrank-backup-AAAA-MM-DD.json` e
 `liftrank-historico-AAAA-MM-DD.csv` no cache privado, política atualizada e
-7 testes do helper.
+7 testes do helper; atraso progressivo no login concluído no S-15
+(`a373d50`), com contador em memória/`kv-store`, espera de 5 s a 30 s após
+5 falhas seguidas, contagem regressiva na tela, política atualizada e 6
+testes do helper.
 
 1. Preencher a Play Console (S-05, bloqueado por acesso), copiando a URL da
    página de exclusão.
-2. Endurecer autenticação local (S-15 bloqueio por tentativas, S-16
-   expiração/biometria conforme prioridade).
+2. Endurecer autenticação local (S-16 expiração de sessão/biometria conforme
+   prioridade).
 3. Só então avaliar backend/RLS/pagamentos/IA (S-23 e seguintes).
 
 **6. Testes necessários**
@@ -925,8 +937,9 @@ sensíveis; exportação de backup revisada no S-14 (`e81f7de`), com aviso via
   validação manual na interface).
 - Exclusão de conta (S-10) e exportação de dados (helper coberto no S-14;
   falta validação manual no aparelho).
-- Fluxo de login/alteração de senha, política de senha (S-09) e bloqueio por
-  tentativas.
+- Fluxo de login/alteração de senha, política de senha (S-09) e atraso
+  progressivo (helper coberto no S-15, `a373d50`; falta validação manual no
+  aparelho).
 - Regressão funcional (`tsc`, `lint`, `jest`, `expo export --platform
   android`) e validação no aparelho/EAS após o upgrade do SDK 58 (S-12).
 

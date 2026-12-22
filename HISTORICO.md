@@ -23,6 +23,7 @@
 - [Etapa 16 — Auditoria de dependências e SDK 58 (S-12)](#etapa-16--auditoria-de-dependências-e-sdk-58-s-12)
 - [Etapa 17 — Revisão de logs (S-13)](#etapa-17--revisão-de-logs-s-13)
 - [Etapa 18 — Exportação de backup com arquivos reais (S-14)](#etapa-18--exportação-de-backup-com-arquivos-reais-s-14)
+- [Etapa 19 — Atraso progressivo após tentativas de login falhas (S-15)](#etapa-19--atraso-progressivo-após-tentativas-de-login-falhas-s-15)
 
 ---
 
@@ -1165,13 +1166,80 @@ dados pessoais sem perceber, e o destino recebia texto em vez de um arquivo.
 
 ---
 
+## Etapa 19 — Atraso progressivo após tentativas de login falhas (S-15)
+
+**Período:** dezembro de 2026
+**Branch:** `feature/atraso-tentativas-login`
+**Commits:** `a373d50` (código) + commit de documentação
+
+### 1. O problema
+
+O login local não limitava tentativas erradas: em um aparelho compartilhado,
+alguém podia testar senhas repetidamente sem nenhuma espera. O risco real
+continua sendo o arquivo do banco (o app é offline), mas o atraso progressivo
+dificulta a curiosidade e o teste manual de senhas na tela.
+
+### 2. A decisão
+
+- **Contador em memória/`kv-store`:** `src/utils/login-throttle.ts` guarda
+  `failures` e `blockedUntil` em `liftrank.login-attempts.v1` (sem senha nem
+  e-mail), com fallback em memória se o `kv-store` falhar; registro ausente ou
+  inválido volta ao estado zerado.
+- **Atraso crescente com teto:** só começa depois de 5 falhas seguidas —
+  5ª → 5 s, 6ª → 10 s, 7ª → 20 s e 8ª em diante → 30 s — sem bloqueio
+  permanente. O contador só zera em login bem-sucedido e é global do aparelho
+  (não por e-mail), para não revelar se uma conta existe.
+- **Contagem regressiva na tela:** a tela de login mostra "Muitas tentativas.
+  Tente novamente em Xs.", desabilita o botão ("AGUARDE (Xs)"), impede novas
+  chamadas a `loginUser` durante a espera e restaura o cooldown ao reabrir a
+  tela.
+- **Política:** seção 6 de `docs/privacidade.html` atualizada com o atraso
+  progressivo, o contador local e a ausência de bloqueio permanente (data
+  22/12/2026).
+
+### 3. O que foi entregue
+
+- `LiftRankApp/src/utils/login-throttle.ts`: `parseLoginAttemptState`,
+  `getLoginDelayMs`, `getLoginThrottleState`, `getLoginRemainingDelayMs`,
+  `recordFailedLoginAttempt` e `resetLoginAttempts`.
+- `LiftRankApp/src/utils/login-throttle.test.ts`: 6 testes com mock do
+  `kv-store` cobrindo atraso crescente/teto, contagem e persistência, tempo
+  restante, reset, registro corrompido/ausente e fallback em memória.
+- `LiftRankApp/src/app/(auth)/login.tsx`: integração do cooldown, contagem
+  regressiva, bloqueio do botão, registro de falhas e reset no sucesso.
+- `docs/privacidade.html`: seção 6.
+- `backlog_seguranca.md` (S-15 concluído, progresso 15/27 e P2 2/8, próximo
+  executável S-16), `IDEIAS_seguranca.md` e este histórico.
+
+### 4. Como foi validado
+
+- `npx tsc --noEmit` → exit 0.
+- `npx expo lint` → exit 0.
+- `npx jest --ci` → 120/120 (12 suites).
+- `npx expo-doctor` → 20/20 checks passed.
+- `npx expo install --check` → dependências atualizadas.
+- `npx expo export --platform android` → passou.
+- **Pendência manual:** validar no aparelho/Expo Go o atraso progressivo e a
+  contagem regressiva no login.
+
+### 5. Próximos passos
+
+1. Validar no aparelho/Expo Go o atraso progressivo e a contagem regressiva,
+   além das pendências manuais anteriores (S-20, S-07, S-08, S-09, S-10,
+   S-11, S-12, S-14).
+2. S-05: Play Console (bloqueado pelo acesso).
+3. Próximo item executável: S-16 (expiração de sessão ou bloqueio
+   biométrico), seguido de S-17 (mapa de dados LGPD formal).
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
-4. **Validação:** tipos, lint e 114 testes (11 suites).
-5. **Próximo passo:** preencher o Play Console (S-05), seguir para os itens P2 (S-15 em diante) e lançar.
+4. **Validação:** tipos, lint e 120 testes (12 suites).
+5. **Próximo passo:** preencher o Play Console (S-05), seguir para os itens P2 (S-16 em diante) e lançar.
 
 ## Glossário rápido
 
