@@ -19,10 +19,11 @@ status e critério de conclusão.
 > Motivo: depende do seu acesso ao Play Console e do AAB de produção. As
 > respostas estão preparadas no item S-05 abaixo, a política está publicada
 > e a página web de exclusão já está no ar. Enquanto o Console não estiver
-> disponível, o próximo item executável é **S-11 — Testes de isolamento
-> entre contas** (`P1`, `S`), seguido de **S-12 — Auditoria de
-> dependências**. A exclusão de conta ganhou testes de cascata e isolamento
-> com SQLite real (S-10), a política de senha foi endurecida (S-09), os
+> disponível, o próximo item executável é **S-12 — Auditoria de
+> dependências** (`P1`, `S`), seguido de **S-13 — Revisar logs**. O
+> isolamento entre contas ganhou testes de integração com SQLite real para
+> leitura e escrita (S-11), a exclusão de conta tem testes de cascata e
+> limpeza de sessão (S-10), a política de senha foi endurecida (S-09), os
 > Termos de Uso já foram publicados e linkados no app (S-08), e a sessão
 > está persistida no SecureStore (S-20).
 
@@ -41,10 +42,10 @@ status e critério de conclusão.
 | Urgência | Feitos | Total |
 |---|---|---|
 | P0 | 5 | 6 |
-| P1 | 4 | 8 |
+| P1 | 5 | 8 |
 | P2 | 1 | 8 |
 | P3 | 0 | 5 |
-| **Geral** | **10** | **27** |
+| **Geral** | **11** | **27** |
 
 ## Índice
 
@@ -60,7 +61,7 @@ status e critério de conclusão.
 | **S-08** | Publicar Termos de Uso | P1 | S | ✅ feito (`f9c89e7`) |
 | **S-09** | Endurecer a política de senha | P1 | S | ✅ feito (`ff7795e`) |
 | **S-10** | Testes de exclusão de conta | P1 | S | ✅ feito (`8b15b32`) |
-| **S-11** | Testes de isolamento entre contas | P1 | S | ⏳ |
+| **S-11** | Testes de isolamento entre contas | P1 | S | ✅ feito (`6df701b`) |
 | **S-12** | Auditoria de dependências | P1 | S | ⏳ |
 | **S-13** | Revisar logs | P1 | S | ⏳ |
 | **S-14** | Revisar a exportação de backup | P1 | S | ⏳ |
@@ -375,11 +376,38 @@ status e critério de conclusão.
     aparelho/Expo Go** o fluxo de exclusão pelo drawer (dupla confirmação,
     retorno ao login e preservação de outra conta) — pendência manual.
 
-- [ ] **S-11 · Testes de isolamento entre contas** · `P1` · `S`
-  - **O que fazer:** dois usuários no mesmo banco; verificar que consultas
-    de plano, sessões, séries, cardio e estatísticas não vazam dados
-    entre eles; conferir o comportamento do usuário padrão.
-  - **Pronto quando:** teste passa e cobre leitura e escrita.
+- [x] **S-11 · Testes de isolamento entre contas** · `P1` · `S` · ✅
+  - **Por quê:** as consultas SQLite filtram por `user_id`, mas faltava um
+    teste específico garantindo que uma conta não lê nem altera dados de
+    outra, inclusive nas chamadas que usam o usuário padrão (convidado,
+    `user_id = 1`).
+  - **O que foi feito:**
+    - `LiftRankApp/src/test-utils/sqlite.ts`: helper compartilhado que adapta
+      a API assíncrona do `expo-sqlite` ao SQLite real do Node
+      (`node:sqlite`), com `createTestDb`, `countRows`, `insertTestUser` e
+      suporte a transações. O teste do S-10 foi refatorado para usá-lo, sem
+      adaptador duplicado.
+    - `LiftRankApp/src/db/account-isolation.test.ts`: dois testes de
+      integração com SQLite real em memória, schema v5 criado por
+      `migrateDbIfNeeded`:
+      - duas contas (usuário padrão 1 e Ana 2) gravam plano, séries e cardio
+        no mesmo dia; leitura de plano, séries, cardio, sessões, último set,
+        progressão, estatísticas, volume diário e resumo semanal não vaza
+        entre elas; chamadas sem `userId` continuam usando o usuário padrão;
+      - escritas (`addToPlan`, `addSet`, `addCardio`, `savePlanChanges` e
+        `deleteSession`) de uma conta não alteram nem apagam os dados da
+        outra;
+      - uma conta vazia não enxerga dados de uma conta com registros
+        (consultas vazias, `getLastSet` nulo e estatísticas zeradas).
+  - **Decisão registrada:** o isolamento é testado no SQLite real, sem mock,
+    cobrindo leitura e escrita; o helper de banco de teste fica compartilhado
+    entre os testes de integração.
+  - **Feito em:** `6df701b` (branch `feature/testes-isolamento-contas`).
+  - **Pronto quando:** teste passa e cobre leitura e escrita. → `tsc`, lint
+    e **107/107 testes em 10 suites** passam; **falta validar no
+    aparelho/Expo Go** a troca entre duas contas na interface e a ausência de
+    dados cruzados entre elas (junto com a validação manual do S-10) —
+    pendência manual.
 
 - [ ] **S-12 · Auditoria de dependências** · `P1` · `S`
   - **O que fazer:** rodar `npx expo-doctor` e `npm audit`; atualizar o
@@ -579,7 +607,7 @@ enquanto a arquitetura não mudar:
 1. **Fechar o risco de dados na nuvem:** S-01 ✅ → S-04 ✅.
 2. **Fechar os fluxos de conta:** S-02 ✅ → S-03 ✅ → S-06 ✅.
 3. **Preparar a loja:** S-05 (⛔ bloqueado pelo acesso ao Play Console; URL de exclusão já publicada).
-4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 (próximo executável) → S-12 → S-13 → S-14.
+4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 (próximo executável) → S-13 → S-14.
 5. **Publicar:** S-08 ✅ (Termos publicados e linkados no app; conferir a URL após o push).
 6. **Depois do lançamento:** P2 e P3 conforme prioridade de produto.
 
@@ -618,3 +646,4 @@ Uma tarefa só fecha quando:
 | 21/12/2026 | S-08 concluído (`f9c89e7`): Termos de Uso publicados em `docs/termos.html`, link no rodapé da política e botão na tela Sobre; 78 testes passando; próximo executável é S-09. |
 | 21/12/2026 | S-09 concluído (`ff7795e`): política de senha com mínimo de 8 caracteres e bloqueio de senhas comuns/óbvias no cadastro e na troca, sem bloquear login de contas antigas; 103 testes passando em 8 suites; próximo executável é S-10. |
 | 21/12/2026 | S-10 concluído (`8b15b32`): teste de integração com SQLite real cobre exclusão em cascata, isolamento entre contas e limpeza da sessão via `deleteAccount`; 105 testes passando em 9 suites; próximo executável é S-11. |
+| 21/12/2026 | S-11 concluído (`6df701b`): helper de SQLite real compartilhado e testes de integração cobrem isolamento de leitura e escrita entre contas, usuário padrão e conta vazia; 107 testes passando em 10 suites; próximo executável é S-12. |
