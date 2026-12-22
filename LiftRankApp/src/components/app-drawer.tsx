@@ -10,9 +10,10 @@ import { MascoteAvatar } from '@/components/mascote-avatar';
 import { computeLevel } from '@/components/player-hud';
 import { ThemedText } from '@/components/themed-text';
 import { ARCADE_COLORS, Fonts, Spacing } from '@/constants/theme';
-import { deleteUser, getStats } from '@/db/repo';
+import { getStats } from '@/db/repo';
 import { formatNumber } from '@/hooks/use-query';
 import { useAuthStore } from '@/store/auth-store';
+import { deleteAccount } from '@/utils/account-deletion';
 import { APP_VERSION, openFeedback, openPrivacyPolicy } from '@/utils/app-links';
 
 function DrawerRow({
@@ -110,7 +111,7 @@ export function AppDrawer({ navigation }: DrawerContentComponentProps) {
     if (userId === null || deletingRef.current) return;
     deletingRef.current = true;
     try {
-      const result = await deleteUser(db, userId);
+      const result = await deleteAccount(db, userId);
       if (!result.success) {
         if (__DEV__) console.warn('[drawer] falha ao excluir conta', result.error);
         setDeleteStep(0);
@@ -121,7 +122,6 @@ export function AppDrawer({ navigation }: DrawerContentComponentProps) {
         return;
       }
       setDeleteStep(0);
-      await useAuthStore.getState().signOut();
     } finally {
       deletingRef.current = false;
     }

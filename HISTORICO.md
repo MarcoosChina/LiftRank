@@ -18,6 +18,7 @@
 - [Etapa 11 — Sessão persistente no SecureStore (S-20)](#etapa-11--sessão-persistente-no-securestore-s-20)
 - [Etapa 12 — Termos de Uso publicados (S-08)](#etapa-12--termos-de-uso-publicados-s-08)
 - [Etapa 13 — Política de senha endurecida (S-09)](#etapa-13--política-de-senha-endurecida-s-09)
+- [Etapa 14 — Testes de exclusão de conta (S-10)](#etapa-14--testes-de-exclusão-de-conta-s-10)
 
 ---
 
@@ -847,13 +848,68 @@ bloquear contas antigas.
 
 ---
 
+## Etapa 14 — Testes de exclusão de conta (S-10)
+
+**Período:** dezembro de 2026
+**Branch:** `feature/testes-exclusao-conta`
+**Commits:** `8b15b32` (código e testes) + commit de documentação
+
+### 1. O problema
+
+Os testes de `deleteUser` usavam banco mockado: confirmavam apenas o
+`DELETE FROM users WHERE id = ?`, sem provar que o SQLite real removia
+`plan`, `sessions`, `sets` e `cardio` em cascata, que outra conta permanecia
+intacta ou que a sessão era limpa no fluxo do drawer.
+
+### 2. A decisão
+
+- **Teste de integração com SQLite real:** usar `node:sqlite` em memória no
+  Jest, com adaptador mínimo para a API assíncrona do `expo-sqlite` e schema
+  v5 criado por `migrateDbIfNeeded` (incluindo `PRAGMA foreign_keys = ON`).
+- **Fluxo testável:** extrair `deleteAccount(db, userId)` para
+  `src/utils/account-deletion.ts`, que chama `deleteUser` e só então
+  `signOut()`; o drawer passou a usar esse helper.
+- **Cobertura:** duas contas com plano, sessão, séries e cardio; exclusão de
+  uma; verificação de cascata, ausência de linhas órfãs, preservação da outra
+  conta e do catálogo, limpeza da sessão e manutenção da sessão em caso de
+  falha.
+
+### 3. O que foi entregue
+
+- `LiftRankApp/src/utils/account-deletion.ts`: helper `deleteAccount`
+  (exclusão + limpeza de sessão).
+- `LiftRankApp/src/components/app-drawer.tsx`: fluxo de exclusão usando o
+  helper.
+- `LiftRankApp/src/utils/account-deletion.test.ts`: dois casos de integração
+  com SQLite real.
+- `backlog_seguranca.md` (S-10 concluído, progresso 10/27 e P1 4/8, próximo
+  executável S-11), `IDEIAS_seguranca.md` e este histórico.
+
+### 4. Como foi validado
+
+- `npx tsc --noEmit` → exit 0.
+- `npx expo lint` → exit 0.
+- `npx jest --ci` → 105/105 (9 suites).
+- **Pendência manual:** validar no aparelho/Expo Go a exclusão de conta pelo
+  drawer (dupla confirmação, retorno ao login e preservação de outra conta no
+  mesmo aparelho).
+
+### 5. Próximos passos
+
+1. Validar o fluxo de exclusão no aparelho/Expo Go.
+2. S-05: Play Console (bloqueado pelo acesso).
+3. Próximo item executável: S-11 (testes de isolamento entre contas), seguido
+   de S-12 (auditoria de dependências).
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
-4. **Validação:** tipos, lint e 103 testes (8 suites).
-5. **Próximo passo:** preencher o Play Console (S-05), concluir os testes de exclusão e isolamento (S-10/S-11) e lançar.
+4. **Validação:** tipos, lint e 105 testes (9 suites).
+5. **Próximo passo:** preencher o Play Console (S-05), concluir o isolamento entre contas (S-11) e os demais itens P1 e lançar.
 
 ## Glossário rápido
 
