@@ -12,6 +12,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { ARCADE_COLORS, Spacing } from '@/constants/theme';
 import { changePassword } from '@/db/repo';
+import { validatePassword } from '@/db/password';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuthStore } from '@/store/auth-store';
 
@@ -46,8 +47,9 @@ export default function ChangePasswordScreen() {
       setError('Preencha todos os campos.');
       return;
     }
-    if (password.length < 6) {
-      setError('A nova senha precisa ter ao menos 6 caracteres.');
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      setError(passwordError);
       return;
     }
     if (password !== confirm) {
@@ -137,7 +139,7 @@ export default function ChangePasswordScreen() {
                     Nova senha
                   </ThemedText>
                   <TextField
-                    placeholder="Mínimo 6 caracteres"
+                    placeholder="Mínimo 8 caracteres"
                     value={password}
                     onChangeText={setPassword}
                     secureTextEntry

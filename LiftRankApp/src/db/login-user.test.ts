@@ -224,6 +224,24 @@ describe('loginUser', () => {
     expect(runAsync).toHaveBeenCalledTimes(1);
   });
 
+  it('continua aceitando conta antiga com senha curta (política não bloqueia login)', async () => {
+    const salt = '0123456789abcdef0123456789abcdef';
+    const { db, runAsync } = makeDb({
+      id: 1,
+      name: 'Ana',
+      email: 'ana@example.com',
+      password: '',
+      password_hash: legacySha256('abc', salt),
+      password_salt: salt,
+      password_algo: LEGACY_PASSWORD_ALGO,
+    });
+
+    const result = await loginUser(db, 'ana@example.com', 'abc');
+
+    expect(result.success).toBe(true);
+    expect(runAsync).toHaveBeenCalledTimes(1);
+  });
+
   it('informa quando o usuário não existe', async () => {
     const { db, runAsync } = makeDb(null);
 
