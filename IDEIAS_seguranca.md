@@ -540,22 +540,30 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 
 ### Fase 1 --- Fundação técnica
 
-- [ ] Decidir se mantém o backend atual ou migra.
+- [x] Decidir se mantém o backend atual ou migra. → Decisão registrada:
+  manter sem backend por enquanto (app local/offline); migrar só se houver
+  sincronização entre aparelhos (S-23).
 - [ ] Separar desenvolvimento, homologação e produção.
-- [ ] Documentar modelo de dados.
-- [ ] Versionar migrações.
-- [ ] Configurar HTTPS e domínios.
+- [~] Documentar modelo de dados. → Schema v5 em `src/db/migrate.ts` e
+  seções 0/3.2; falta inventário LGPD formal (S-17).
+- [x] Versionar migrações. → `PRAGMA user_version`, schema v5 em
+  `src/db/migrate.ts`.
+- [~] Configurar HTTPS e domínios. → GitHub Pages em HTTPS; não há backend
+  nem domínio próprio.
 - [ ] Configurar gestão segura de segredos.
 - [ ] Configurar backups iniciais.
 
 ### Fase 2 --- Identidade e autorização
 
-- [ ] Escolher autenticação gerenciada ou revisar o login próprio.
-- [ ] Implementar cadastro, login, recuperação e encerramento de
-  sessão.
+- [x] Escolher autenticação gerenciada ou revisar o login próprio. → Login
+  local revisado (S-03, S-07, S-20); sem backend por decisão de produto.
+- [~] Implementar cadastro, login, recuperação e encerramento de
+  sessão. → Cadastro, login, logout, exclusão e restauração de sessão via
+  SecureStore existem; não há recuperação por e-mail (decisão do app local).
 - [ ] Configurar confirmação de e-mail quando aplicável.
 - [ ] Implementar expiração e renovação de sessão.
-- [ ] Implementar autorização por usuário no backend/banco.
+- [~] Implementar autorização por usuário no backend/banco. → Sem backend;
+  consultas SQLite filtram por `user_id`.
 - [ ] Habilitar e revisar RLS, se usar Supabase.
 - [ ] Implementar MFA para administradores.
 - [ ] Testar isolamento entre duas contas.
@@ -575,7 +583,8 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [ ] Avaliar CSRF conforme o mecanismo de autenticação.
 - [ ] Proteger endpoints e operações privilegiadas.
 - [ ] Mover cálculo de XP e conquistas para o servidor.
-- [ ] Remover segredos do bundle do aplicativo.
+- [x] Remover segredos do bundle do aplicativo. → Não há chaves/segredos
+  no bundle.
 - [ ] Auditar dependências.
 
 > **Hoje:** não há API; o cálculo de XP/nível é local. Não há segredos no
@@ -587,12 +596,16 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [ ] Definir finalidade e base legal por operação.
 - [ ] Avaliar dados sensíveis e dados de menores.
 - [ ] Definir retenção e descarte.
-- [ ] Preparar Política de Privacidade.
+- [x] Preparar Política de Privacidade. → Publicada e revisada em
+  16/12/2026 (S-04, `6b313ae`).
 - [x] Preparar Termos de Uso. → `docs/termos.html` publicado e linkado na tela Sobre e na política (S-08, `f9c89e7`).
-- [ ] Criar canal de privacidade.
-- [ ] Implementar consulta e correção de dados.
-- [ ] Implementar exportação.
-- [ ] Implementar solicitação de exclusão.
+- [~] Criar canal de privacidade. → `contato.liftrank@gmail.com` com prazo
+  de 5 dias úteis; falta processo formal (S-17/S-18).
+- [~] Implementar consulta e correção de dados. → Exportação manual e
+  edição de treinos/plano; falta edição de nome/e-mail (V7 do backlog visual).
+- [x] Implementar exportação. → Exportação manual JSON/CSV na tela Stats.
+- [x] Implementar solicitação de exclusão. → Exclusão de conta no drawer
+  (S-02) e página web de exclusão (S-06).
 - [ ] Definir tratamento de dados em backups e fornecedores.
 - [ ] Formalizar contratos e avaliações de operadores.
 
