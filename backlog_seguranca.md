@@ -19,17 +19,21 @@ status e critério de conclusão.
 > Motivo: depende do seu acesso ao Play Console e do AAB de produção. As
 > respostas estão preparadas no item S-05 abaixo, a política está publicada
 > e a página web de exclusão já está no ar. Enquanto o Console não estiver
-> disponível, o próximo item executável é **S-14 — Revisar a exportação de
-> backup** (`P1`, `S`), seguido dos itens P2. A revisão de logs confirmou que
-> todas as 21 chamadas `console.*` do app estão restritas a `__DEV__` e não
-> imprimem e-mail, senha, hash ou conteúdo de treino (S-13). A auditoria de
-> dependências alinhou o projeto ao SDK 58, removeu pacotes sem uso e zerou
-> os alertas críticos, com risco residual aceito e monitorado (S-12). O
-> isolamento entre contas ganhou testes de integração com SQLite real para
-> leitura e escrita (S-11), a exclusão de conta tem testes de cascata e
-> limpeza de sessão (S-10), a política de senha foi endurecida (S-09), os
-> Termos de Uso já foram publicados e linkados no app (S-08), e a sessão
-> está persistida no SecureStore (S-20).
+> disponível, o próximo item executável é **S-15 — Atraso progressivo
+> após tentativas de login falhas** (`P2`, `S`), seguido de **S-16 —
+> Expiração de sessão ou bloqueio biométrico**. Os itens P1 foram
+> concluídos: a exportação de backup agora avisa antes de gerar, usa
+> arquivos reais com nomes claros (`liftrank-backup-AAAA-MM-DD.json` e
+> `liftrank-historico-AAAA-MM-DD.csv`) e a política foi atualizada (S-14).
+> A revisão de logs confirmou que todas as 21 chamadas `console.*` do app
+> estão restritas a `__DEV__` e não imprimem e-mail, senha, hash ou conteúdo
+> de treino (S-13). A auditoria de dependências alinhou o projeto ao SDK 58,
+> removeu pacotes sem uso e zerou os alertas críticos, com risco residual
+> aceito e monitorado (S-12). O isolamento entre contas ganhou testes de
+> integração com SQLite real para leitura e escrita (S-11), a exclusão de
+> conta tem testes de cascata e limpeza de sessão (S-10), a política de senha
+> foi endurecida (S-09), os Termos de Uso já foram publicados e linkados no
+> app (S-08), e a sessão está persistida no SecureStore (S-20).
 
 ## Como ler
 
@@ -46,10 +50,10 @@ status e critério de conclusão.
 | Urgência | Feitos | Total |
 |---|---|---|
 | P0 | 5 | 6 |
-| P1 | 7 | 8 |
+| P1 | 8 | 8 |
 | P2 | 1 | 8 |
 | P3 | 0 | 5 |
-| **Geral** | **13** | **27** |
+| **Geral** | **14** | **27** |
 
 ## Índice
 
@@ -68,7 +72,7 @@ status e critério de conclusão.
 | **S-11** | Testes de isolamento entre contas | P1 | S | ✅ feito (`6df701b`) |
 | **S-12** | Auditoria de dependências | P1 | S | ✅ feito (`022f3c5`) |
 | **S-13** | Revisar logs | P1 | S | ✅ feito (revisão registrada) |
-| **S-14** | Revisar a exportação de backup | P1 | S | ⏳ |
+| **S-14** | Revisar a exportação de backup | P1 | S | ✅ feito (`e81f7de`) |
 | **S-15** | Atraso progressivo após tentativas falhas | P2 | S | ⏳ |
 | **S-16** | Expiração de sessão ou bloqueio biométrico | P2 | M | ⏳ |
 | **S-17** | Mapa de dados LGPD formal | P2 | M | ⏳ |
@@ -466,13 +470,44 @@ status e critério de conclusão.
   - **Pronto quando:** revisão concluída e registrada. → revisão manual
     concluída; `tsc`, lint e **107/107 testes em 10 suites** passam.
 
-- [ ] **S-14 · Revisar a exportação de backup** · `P1` · `S`
+- [x] **S-14 · Revisar a exportação de backup** · `P1` · `S` · ✅
   - **Por quê:** `exportDatabaseBackup` inclui nome e e-mail em JSON
     (sem hash). É iniciativa do usuário, mas o arquivo contém dados
-    pessoais.
-  - **O que fazer:** aviso na tela antes de exportar, nome de arquivo
-    claro e menção na política.
-  - **Pronto quando:** aviso exibido e política atualizada (S-04).
+    pessoais; antes o app compartilhava texto puro (`Share.share`) sem aviso
+    nem nome de arquivo.
+  - **O que foi feito:**
+    - instalados `expo-file-system` (`~58.0.18`) e `expo-sharing`
+      (`~58.0.24`) via `npx expo install`, com o plugin `expo-sharing` em
+      `app.json`;
+    - criado `src/utils/export-files.ts` com `buildExportFileName` (nomes
+      `liftrank-backup-AAAA-MM-DD.json` e
+      `liftrank-historico-AAAA-MM-DD.csv`, data local) e `shareExportFile`
+      (grava em `Paths.cache` com `overwrite` e abre o seletor do Android
+      via `Sharing.shareAsync` com MIME `application/json` ou `text/csv`);
+    - a tela Stats passou a exibir um `ConfirmDialog` antes de exportar,
+      informando que o arquivo contém dados pessoais, o nome do arquivo e
+      que, depois de salvo/enviado, fica fora do controle do LiftRank;
+      erros de exportação mostram alerta e são logados só em `__DEV__`;
+    - botões ficam desabilitados durante a exportação (guarda por ref para
+      evitar duplicidade);
+    - `docs/privacidade.html` (seção 4) atualizada com o aviso no app, os
+      nomes dos arquivos, a cópia temporária no cache privado e a data de
+      atualização (22/12/2026).
+  - **Decisão registrada:** a cópia temporária permanece no cache privado
+    (pode ser apagada pelo sistema e é sobrescrita na próxima exportação do
+    mesmo tipo no mesmo dia), para não quebrar o app de destino que ainda
+    pode estar lendo o arquivo. Os 2 novos pacotes trazem 1 alerta alto
+    adicional do `npm audit` (`expo-sharing` via `@expo/config-plugins`),
+    na mesma cadeia de build/config do Expo já aceita e monitorada no S-12:
+    agora são 36 alertas (19 moderados, 17 altos, 0 críticos), 15 em
+    `--omit=dev` (2 moderados, 13 altos).
+  - **Feito em:** `e81f7de` (branch `feature/exportacao-backup`).
+  - **Pronto quando:** aviso exibido e política atualizada (S-04). →
+    `tsc`, lint e **114/114 testes em 11 suites** passam (7 novos testes do
+    helper, com mocks de `expo-file-system` e `expo-sharing`);
+    `expo-doctor` 20/20, `expo install --check` limpo e `expo export
+    --platform android` passa. **Falta validar no aparelho/Expo Go** o
+    aviso, os nomes dos arquivos e o compartilhamento — pendência manual.
 
 ------------------------------------------------------------------------
 
@@ -653,7 +688,7 @@ enquanto a arquitetura não mudar:
 1. **Fechar o risco de dados na nuvem:** S-01 ✅ → S-04 ✅.
 2. **Fechar os fluxos de conta:** S-02 ✅ → S-03 ✅ → S-06 ✅.
 3. **Preparar a loja:** S-05 (⛔ bloqueado pelo acesso ao Play Console; URL de exclusão já publicada).
-4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 ✅ → S-14 (próximo executável).
+4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 ✅ → S-14 ✅ (P1 completo; próximo executável P2: S-15).
 5. **Publicar:** S-08 ✅ (Termos publicados e linkados no app; conferir a URL após o push).
 6. **Depois do lançamento:** P2 e P3 conforme prioridade de produto.
 
@@ -695,3 +730,4 @@ Uma tarefa só fecha quando:
 | 21/12/2026 | S-11 concluído (`6df701b`): helper de SQLite real compartilhado e testes de integração cobrem isolamento de leitura e escrita entre contas, usuário padrão e conta vazia; 107 testes passando em 10 suites; próximo executável é S-12. |
 | 21/12/2026 | S-12 concluído (`022f3c5`): SDK 58 alinhado (`expo install --fix`), pacotes sem uso removidos, `jest`/`jest-expo`/`@types/jest` em `devDependencies`, 0 vulnerabilidades críticas e 35 residuais aceitas/monitoradas (14 de produção na cadeia de build/config do Expo); `expo-doctor` 20/20, 107 testes passando e `expo export --platform android` ok; próximo executável é S-13. |
 | 21/12/2026 | S-13 concluído (revisão sem alteração de código): 21 chamadas `console.*` em `src` revisadas, todas restritas a `__DEV__` e sem e-mail, senha, hash, sessão ou conteúdo de treino; 107 testes passando; próximo executável é S-14. |
+| 22/12/2026 | S-14 concluído (`e81f7de`): aviso via `ConfirmDialog` antes de exportar, arquivos reais `liftrank-backup-AAAA-MM-DD.json` e `liftrank-historico-AAAA-MM-DD.csv` no cache privado via `expo-file-system` + `expo-sharing`, política atualizada e 7 testes do helper; 114 testes passando em 11 suites; P1 completo; próximo executável é S-15 (P2). |

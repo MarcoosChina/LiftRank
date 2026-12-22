@@ -77,7 +77,7 @@
   <body>
     <main>
       <h1>Política de Privacidade — LiftRank</h1>
-      <p class="updated">Última atualização: 21 de dezembro de 2026.</p>
+      <p class="updated">Última atualização: 22 de dezembro de 2026.</p>
 
       <p>
         O LiftRank é um aplicativo de diário de treinos. Esta política explica quais dados o
@@ -147,25 +147,33 @@
 
       <h2>4. Exportação manual de backup e CSV</h2>
       <p>
-        Na tela <strong>Stats</strong>, você pode gerar dois arquivos manualmente:
+        Na tela <strong>Stats</strong>, você pode gerar dois arquivos manualmente, sempre depois
+        de confirmar um aviso exibido no app:
       </p>
       <ul>
         <li>
-          <strong>Backup (JSON):</strong> inclui o catálogo de exercícios, o plano semanal, as
-          sessões, as séries, o cardio e os dados da conta (identificador local, nome, e-mail e data
-          de criação).
+          <strong>Backup (JSON):</strong> arquivo
+          <code>liftrank-backup-AAAA-MM-DD.json</code> (com a data local da exportação), que
+          inclui o catálogo de exercícios, o plano semanal, as sessões, as séries, o cardio e os
+          dados da conta (identificador local, nome, e-mail e data de criação).
         </li>
         <li>
-          <strong>Histórico (CSV):</strong> inclui data, exercício, tipo, peso, repetições e duração
-          do cardio do seu histórico de treinos.
+          <strong>Histórico (CSV):</strong> arquivo
+          <code>liftrank-historico-AAAA-MM-DD.csv</code> (com a data local da exportação), que
+          inclui data, exercício, tipo, peso, repetições e duração do cardio do seu histórico de
+          treinos.
         </li>
       </ul>
       <p>
-        A exportação é gerada no próprio aparelho e entregue ao seletor de compartilhamento do
-        Android. O LiftRank não envia o arquivo automaticamente para o desenvolvedor nem para
-        servidores próprios: você escolhe o aplicativo ou destino (arquivos, e-mail, nuvem etc.).
-        Depois de compartilhado ou salvo, o arquivo fica fora do controle do LiftRank e passa a
-        seguir as regras do destino escolhido.
+        Antes de gerar o arquivo, o LiftRank exibe um aviso lembrando que ele contém dados pessoais
+        e que, depois de salvo ou enviado, fica fora do controle do LiftRank. Ao confirmar, o
+        arquivo é criado como uma cópia temporária no cache privado do aplicativo e entregue ao
+        seletor de compartilhamento do Android. O LiftRank não envia o arquivo automaticamente
+        para o desenvolvedor nem para servidores próprios: você escolhe o aplicativo ou destino
+        (arquivos, e-mail, nuvem etc.). A cópia temporária no cache pode ser apagada pelo sistema
+        quando o armazenamento estiver baixo e é sobrescrita na próxima exportação do mesmo tipo
+        no mesmo dia. Depois de compartilhado ou salvo, o arquivo fica fora do controle do
+        LiftRank e passa a seguir as regras do destino escolhido.
       </p>
       <div class="callout">
         <strong>Atenção:</strong> esses arquivos contêm dados pessoais, incluindo nome, e-mail e

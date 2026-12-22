@@ -22,6 +22,7 @@
 - [Etapa 15 — Testes de isolamento entre contas (S-11)](#etapa-15--testes-de-isolamento-entre-contas-s-11)
 - [Etapa 16 — Auditoria de dependências e SDK 58 (S-12)](#etapa-16--auditoria-de-dependências-e-sdk-58-s-12)
 - [Etapa 17 — Revisão de logs (S-13)](#etapa-17--revisão-de-logs-s-13)
+- [Etapa 18 — Exportação de backup com arquivos reais (S-14)](#etapa-18--exportação-de-backup-com-arquivos-reais-s-14)
 
 ---
 
@@ -1089,13 +1090,88 @@ some no build de produção.
 
 ---
 
+## Etapa 18 — Exportação de backup com arquivos reais (S-14)
+
+**Período:** dezembro de 2026
+**Branch:** `feature/exportacao-backup`
+**Commits:** `e81f7de` (código) + commit de documentação
+
+### 1. O problema
+
+A exportação na tela Stats usava `Share.share({ title, message })` com o
+JSON/CSV como texto puro. Não havia aviso de que o backup inclui nome e
+e-mail nem nome de arquivo real com extensão; o usuário podia compartilhar
+dados pessoais sem perceber, e o destino recebia texto em vez de um arquivo.
+
+### 2. A decisão
+
+- **Avisar antes de exportar:** a tela Stats exibe um `ConfirmDialog` com
+  título específico, nome do arquivo e aviso de que o conteúdo contém dados
+  pessoais e, depois de salvo/enviado, fica fora do controle do LiftRank.
+- **Gerar arquivo real com nome claro:** `expo-file-system` (`File` e
+  `Paths.cache`) + `expo-sharing` (`shareAsync`) em
+  `src/utils/export-files.ts`, com `liftrank-backup-AAAA-MM-DD.json`
+  (`application/json`) e `liftrank-historico-AAAA-MM-DD.csv` (`text/csv`),
+  usando a data local.
+- **Cópia temporária no cache privado:** `file.create({ overwrite: true })`,
+  `file.write(content)` e `shareAsync`; o arquivo permanece no cache (pode
+  ser apagado pelo sistema e é sobrescrito na próxima exportação do mesmo
+  tipo no mesmo dia) para não quebrar o destino que ainda pode estar lendo.
+- **Erros e duplicidade:** falha mostra alerta na tela, com log apenas em
+  `__DEV__`; botões ficam desabilitados e uma ref evita exportações
+  simultâneas.
+- **Política:** seção 4 de `docs/privacidade.html` atualizada com o aviso no
+  app, os nomes dos arquivos, a cópia temporária no cache privado e a data
+  de atualização (22/12/2026).
+
+### 3. O que foi entregue
+
+- `LiftRankApp/src/utils/export-files.ts`: `buildExportFileName` e
+  `shareExportFile`.
+- `LiftRankApp/src/utils/export-files.test.ts`: 7 testes com mocks de
+  `expo-file-system` e `expo-sharing`.
+- `LiftRankApp/src/app/(tabs)/(main)/stats.tsx`: `ConfirmDialog`, exportação
+  via arquivo, alerta de erro e bloqueio de duplicidade.
+- `LiftRankApp/package.json`, `package-lock.json` e `app.json`:
+  `expo-file-system ~58.0.18`, `expo-sharing ~58.0.24` e plugin
+  `expo-sharing`.
+- `docs/privacidade.html`: seção 4 e data de atualização.
+- `backlog_seguranca.md` (S-14 concluído, progresso 14/27 e P1 8/8, próximo
+  executável S-15), `IDEIAS_seguranca.md` e este histórico.
+
+### 4. Como foi validado
+
+- `npx tsc --noEmit` → exit 0.
+- `npx expo lint` → exit 0.
+- `npx jest --ci` → 114/114 (11 suites).
+- `npx expo-doctor` → 20/20 checks passed.
+- `npx expo install --check` → dependências atualizadas.
+- `npx expo export --platform android` → passou.
+- `npm audit` → 0 críticas, 36 residuais (19 moderados, 17 altos); 15 em
+  `--omit=dev` (2 moderados, 13 altos). O novo alerta é `expo-sharing` na
+  mesma cadeia `@expo/config-plugins` do Expo já aceita e monitorada no
+  S-12.
+- **Pendência manual:** validar no aparelho/Expo Go o aviso, os nomes dos
+  arquivos e o compartilhamento.
+
+### 5. Próximos passos
+
+1. Validar no aparelho/Expo Go o aviso, os nomes dos arquivos e o
+   compartilhamento, além das pendências manuais anteriores (S-20, S-07,
+   S-08, S-09, S-10, S-11, S-12).
+2. S-05: Play Console (bloqueado pelo acesso).
+3. Próximo item executável: S-15 (atraso progressivo após tentativas
+   falhas), seguido de S-16 (expiração de sessão ou bloqueio biométrico).
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
-4. **Validação:** tipos, lint e 107 testes (10 suites).
-5. **Próximo passo:** preencher o Play Console (S-05), concluir a revisão da exportação de backup (S-14) e os demais itens P1 e lançar.
+4. **Validação:** tipos, lint e 114 testes (11 suites).
+5. **Próximo passo:** preencher o Play Console (S-05), seguir para os itens P2 (S-15 em diante) e lançar.
 
 ## Glossário rápido
 
