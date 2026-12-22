@@ -180,8 +180,15 @@ depende de funcionalidades e tecnologias adotadas.
 - **#8 Rate limiting:** ❌ não existe; o login local não tem bloqueio
   por tentativas.
 - **#9 Proteção de APIs:** não se aplica — não há API.
-- **#10 Auditoria de dependências:** aplicável; rodar `npx expo-doctor`
-  e revisar dependências.
+- **#10 Auditoria de dependências:** ✅ feita no S-12 (`022f3c5`):
+  `expo-doctor` 20/20, SDK 58 alinhado, pacotes sem uso removidos e **0
+  vulnerabilidades críticas**. Permanecem 35 alertas residuais (19 moderados,
+  16 altos), sendo 14 de produção (2 moderados, 12 altos) na cadeia de
+  build/config do Expo (`@expo/cli`, `@expo/config-plugins`,
+  `xcode`/`plist` etc.) e os demais em ferramentas de teste/lint; as
+  correções sugeridas exigem downgrade quebra-galho (`expo@52`,
+  `jest@30.4.2`, `jest-expo@47`), então o risco residual foi aceito e deve
+  ser monitorado a cada atualização do SDK.
 
 **Exemplos de isolamento que devem ser testados:**
 
@@ -336,9 +343,12 @@ Cuidados de produto:
 - **#33 Monitoramento:** ❌ não existe.
 - **#34 Resposta a incidentes:** ❌ não documentada.
 - **#36 Testes de segurança:** há 107 testes (`jest`) em 10 suites, `tsc`,
-  `lint` e `expo export`, incluindo testes de integração com SQLite real para
-  exclusão de conta (S-10) e isolamento entre contas (S-11); **não há** testes
-  de rate limit ou autorização de backend (não há backend).
+  `lint` e `expo export --platform android`, incluindo testes de integração
+  com SQLite real para exclusão de conta (S-10) e isolamento entre contas
+  (S-11); **não há** testes de rate limit ou autorização de backend (não há
+  backend). A auditoria de dependências (S-12) deixou `expo-doctor` 20/20 e
+  0 vulnerabilidades críticas, com 35 alertas residuais aceitos e
+  monitorados.
 - **#37 Revisão de código:** há fluxo de branch/merge definido no
   `CONVENTIONS.md`.
 - **#38 Privilégios administrativos:** não há painel/admin nem backend.
@@ -605,7 +615,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [ ] Mover cálculo de XP e conquistas para o servidor.
 - [x] Remover segredos do bundle do aplicativo. → Não há chaves/segredos
   no bundle.
-- [ ] Auditar dependências.
+- [x] Auditar dependências. → SDK 58 alinhado, pacotes sem uso removidos e
+  `expo-doctor` 20/20; 0 vulnerabilidades críticas e 35 alertas residuais
+  aceitos/monitorados (S-12, `022f3c5`).
 
 > **Hoje:** não há API; o cálculo de XP/nível é local. Não há segredos no
 > bundle.
@@ -681,7 +693,10 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [~] Testar exclusão e exportação. → Exclusão em cascata coberta com SQLite
   real (S-10); falta teste de exportação e validação manual do fluxo.
 - [ ] Testar backups e restauração.
-- [ ] Revisar dependências e configurações.
+- [~] Revisar dependências e configurações. → Dependências auditadas no
+  S-12 (`022f3c5`): `expo-doctor` 20/20, 0 críticas e 35 residuais
+  aceitas/monitoradas; falta validar app e build EAS no aparelho após o
+  upgrade do SDK 58.
 - [ ] Revisar documentos jurídicos.
 - [ ] Verificar requisitos de privacidade das lojas.
 - [ ] Realizar revisão técnica de segurança.
@@ -751,7 +766,10 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [ ] Logs protegidos. → Só `console.warn` em desenvolvimento.
 - [ ] Monitoramento ativo.
 - [ ] Plano de incidentes documentado.
-- [ ] Dependências auditadas. → Rodar `npx expo-doctor`.
+- [x] Dependências auditadas. → S-12 (`022f3c5`): `expo-doctor` 20/20,
+  `expo install --check` limpo, 0 vulnerabilidades críticas e 35 alertas
+  residuais (14 de produção na cadeia de build/config do Expo) aceitos e
+  monitorados.
 
 ### Comercial e IA
 
@@ -869,13 +887,16 @@ caracteres e bloqueio de senhas comuns/óbvias no cadastro e na troca, sem
 bloquear contas antigas (S-09); exclusão de conta coberta por teste de
 integração com SQLite real (cascata, isolamento e limpeza de sessão, S-10);
 isolamento de leitura e escrita entre contas coberto por testes de integração
-com SQLite real, incluindo usuário padrão e conta vazia (S-11).
+com SQLite real, incluindo usuário padrão e conta vazia (S-11); auditoria de
+dependências concluída no S-12 (`022f3c5`), com SDK 58 alinhado, pacotes sem
+uso removidos, `expo-doctor` 20/20, 0 vulnerabilidades críticas e 35 alertas
+residuais aceitos e monitorados (14 de produção na cadeia de build/config do
+Expo).
 
 1. Preencher a Play Console (S-05, bloqueado por acesso), copiando a URL da
    página de exclusão.
-2. Endurecer autenticação local (S-12 dependências, S-13 logs, S-14
-   exportação, S-15 bloqueio por tentativas, S-16 expiração/biometria
-   conforme prioridade).
+2. Endurecer autenticação local (S-13 logs, S-14 exportação, S-15 bloqueio
+   por tentativas, S-16 expiração/biometria conforme prioridade).
 3. Só então avaliar backend/RLS/pagamentos/IA (S-23 e seguintes).
 
 **6. Testes necessários**
@@ -885,7 +906,8 @@ com SQLite real, incluindo usuário padrão e conta vazia (S-11).
 - Exclusão de conta (S-10) e exportação de dados.
 - Fluxo de login/alteração de senha, política de senha (S-09) e bloqueio por
   tentativas.
-- Regressão funcional (`tsc`, `lint`, `jest`, `expo export`).
+- Regressão funcional (`tsc`, `lint`, `jest`, `expo export --platform
+  android`) e validação no aparelho/EAS após o upgrade do SDK 58 (S-12).
 
 **Princípio orientador:** preservar o que já funciona no LiftRank,
 corrigir riscos prioritários e construir uma base segura antes de abrir

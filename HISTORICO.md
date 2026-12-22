@@ -20,6 +20,7 @@
 - [Etapa 13 — Política de senha endurecida (S-09)](#etapa-13--política-de-senha-endurecida-s-09)
 - [Etapa 14 — Testes de exclusão de conta (S-10)](#etapa-14--testes-de-exclusão-de-conta-s-10)
 - [Etapa 15 — Testes de isolamento entre contas (S-11)](#etapa-15--testes-de-isolamento-entre-contas-s-11)
+- [Etapa 16 — Auditoria de dependências e SDK 58 (S-12)](#etapa-16--auditoria-de-dependências-e-sdk-58-s-12)
 
 ---
 
@@ -967,13 +968,82 @@ duplicado nos novos testes.
 
 ---
 
+## Etapa 16 — Auditoria de dependências e SDK 58 (S-12)
+
+**Período:** dezembro de 2026
+**Branch:** `chore/auditoria-dependencias`
+**Commits:** `022f3c5` (dependências) + commit de documentação
+
+### 1. O problema
+
+O `npx expo-doctor` acusava 21 pacotes desalinhados do SDK 58, havia
+dependentes diretos sem uso e o `npm audit` listava 47 alertas, incluindo
+uma vulnerabilidade crítica (`cross-spawn`). Ferramentas de teste (`jest`,
+`jest-expo` e `@types/jest`) estavam em `dependencies`, indo para o bundle
+de produção sem necessidade.
+
+### 2. A decisão
+
+- **Alinhar o SDK 58:** rodar `npx expo install --fix`, que atualizou 18
+  pacotes (`expo ~58.1.4`, `expo-router ~58.1.1`, `react-native 0.88.2`,
+  `react-native-worklets 0.13.3` etc.) e adicionou os plugins `expo-sqlite`
+  e `expo-status-bar` em `app.json`.
+- **Remover pacotes sem uso:** `@expo/ui`, `expo-auth-session`,
+  `expo-device`, `expo-glass-effect` e `expo-system-ui` não eram importados
+  pelo app e foram desinstalados.
+- **Mover ferramentas de teste:** `jest`, `jest-expo` e `@types/jest`
+  passaram para `devDependencies`.
+- **Corrigir o que é seguro:** `npm audit fix` resolveu o alerta crítico
+  (`cross-spawn`) e as correções compatíveis.
+- **Aceitar o risco residual:** as correções restantes sugeridas pelo
+  `npm audit` exigiriam downgrade quebra-galho (`expo@52`, `jest@30.4.2`,
+  `jest-expo@47`). Restam 35 alertas (19 moderados, 16 altos, 0 críticos),
+  sendo 14 em `--omit=dev` (2 moderados, 12 altos), todos na cadeia de
+  build/config do Expo (`@expo/cli`, `@expo/config-plugins`,
+  `xcode`/`plist` etc.); os demais estão em ferramentas de teste
+  (`parse5`/`jsdom` via `jest-expo`) e lint/test (`glob`/`minimatch`). O
+  risco foi aceito e deve ser monitorado a cada atualização do SDK.
+
+### 3. O que foi entregue
+
+- `LiftRankApp/package.json` e `LiftRankApp/package-lock.json`: SDK 58
+  alinhado, pacotes sem uso removidos e ferramentas de teste em
+  `devDependencies`.
+- `LiftRankApp/app.json`: plugins `expo-sqlite` e `expo-status-bar`.
+- `backlog_seguranca.md` (S-12 concluído, progresso 12/27 e P1 6/8, próximo
+  executável S-13), `IDEIAS_seguranca.md` e este histórico.
+
+### 4. Como foi validado
+
+- `npx expo-doctor` → 20/20 checks passed.
+- `npx expo install --check` → dependências atualizadas.
+- `npx tsc --noEmit` → exit 0.
+- `npx expo lint` → exit 0.
+- `npx jest --ci` → 107/107 (10 suites).
+- `npx expo export --platform android` → passou.
+- `npm audit` → 0 críticas, 35 residuais (19 moderados, 16 altos); 14 em
+  `--omit=dev` na cadeia de build/config do Expo.
+- **Observação:** `npx expo export --platform web` falha em
+  `expo-sqlite/web/worker.ts` (wasm); a validação histórica usa Android.
+- **Pendência manual:** validar o app no aparelho/Expo Go e gerar um build
+  EAS após o upgrade do SDK 58.
+
+### 5. Próximos passos
+
+1. Validar no aparelho/Expo Go e no build EAS o app após o upgrade do SDK 58.
+2. S-05: Play Console (bloqueado pelo acesso).
+3. Próximo item executável: S-13 (revisão de logs), seguido de S-14
+   (revisão da exportação de backup).
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
 4. **Validação:** tipos, lint e 107 testes (10 suites).
-5. **Próximo passo:** preencher o Play Console (S-05), concluir a auditoria de dependências (S-12) e os demais itens P1 e lançar.
+5. **Próximo passo:** preencher o Play Console (S-05), concluir a revisão de logs (S-13) e os demais itens P1 e lançar.
 
 ## Glossário rápido
 
