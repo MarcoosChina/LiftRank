@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Link, router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,6 +13,12 @@ import { loginUser } from '@/db/repo';
 import { useAuthStore } from '@/store/auth-store';
 import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
+import {
+  getLoginRemainingDelayMs,
+  getLoginThrottleState,
+  recordFailedLoginAttempt,
+  resetLoginAttempts,
+} from '@/utils/login-throttle';
 
 export default function LoginScreen() {
   const db = useSQLiteContext();
@@ -21,9 +27,41 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [cooldownUntil, setCooldownUntil] = useState(() => {
+    const state = getLoginThrottleState();
+    return state.blockedUntil > Date.now() ? state.blockedUntil : 0;
+  });
+  const [clock, setClock] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (cooldownUntil <= 0) return;
+    const interval = setInterval(() => {
+      const current = Date.now();
+      setClock(current);
+      if (current >= cooldownUntil) {
+        setCooldownUntil(0);
+      }
+    }, 500);
+    return () => clearInterval(interval);
+  }, [cooldownUntil]);
+
+  const cooldownSeconds =
+    cooldownUntil > 0 ? Math.max(0, Math.ceil((cooldownUntil - clock) / 1000)) : 0;
+  const throttled = cooldownSeconds > 0;
+
+  function startCooldown(until: number) {
+    setCooldownUntil(until);
+    setClock(Date.now());
+  }
 
   async function handleLogin() {
     if (loading) return;
+    const remaining = getLoginRemainingDelayMs();
+    if (remaining > 0) {
+      startCooldown(Date.now() + remaining);
+      setError('');
+      return;
+    }
     if (!email || !password) {
       setError('Preencha todos os campos.');
       return;
@@ -32,10 +70,17 @@ export default function LoginScreen() {
     setError('');
     const res = await loginUser(db, email, password);
     if (!res.success || !res.user) {
-      setError(res.error ?? 'E-mail ou senha inválidos.');
+      const throttle = recordFailedLoginAttempt();
+      if (throttle.delayMs > 0) {
+        startCooldown(throttle.blockedUntil);
+        setError('');
+      } else {
+        setError(res.error ?? 'E-mail ou senha inválidos.');
+      }
       setLoading(false);
       return;
     }
+    resetLoginAttempts();
     await useAuthStore.getState().signIn(res.user);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     router.replace('/');
@@ -63,9 +108,11 @@ export default function LoginScreen() {
             <ThemedView type="backgroundElement" style={styles.card}>
               <ThemedText type="subtitle">Entrar</ThemedText>
 
-              {Boolean(error) && (
+              {(Boolean(error) || throttled) && (
                 <ThemedText type="smallBold" style={{ color: theme.danger }}>
-                  {error}
+                  {throttled
+                    ? `Muitas tentativas. Tente novamente em ${cooldownSeconds}s.`
+                    : error}
                 </ThemedText>
               )}
 
@@ -103,9 +150,9 @@ export default function LoginScreen() {
               </Link>
 
               <PrimaryButton
-                label={loading ? 'ENTRANDO...' : 'ENTRAR'}
+                label={loading ? 'ENTRANDO...' : throttled ? `AGUARDE (${cooldownSeconds}s)` : 'ENTRAR'}
                 onPress={handleLogin}
-                disabled={loading}
+                disabled={loading || throttled}
               />
 
               <View style={styles.footerRow}>
