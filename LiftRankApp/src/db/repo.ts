@@ -1,7 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import {
-  constantTimeEquals,
   hashPassword,
   PASSWORD_ALGO,
   validatePassword,
@@ -558,11 +557,10 @@ export async function registerUser(
     }
     const { hash, salt, algo } = await hashPassword(password);
     const result = await db.runAsync(
-      `INSERT INTO users (name, email, password, password_hash, password_salt, password_algo, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO users (name, email, password_hash, password_salt, password_algo, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
       name.trim(),
       email.trim().toLowerCase(),
-      '',
       hash,
       salt,
       algo,
@@ -575,25 +573,18 @@ export async function registerUser(
 }
 
 interface StoredCredentials {
-  password: string;
   password_hash: string;
   password_salt: string;
   password_algo: string;
 }
 
 async function verifyUserPassword(password: string, user: StoredCredentials): Promise<boolean> {
-  if (user.password_hash) {
-    return verifyPassword(password, {
-      hash: user.password_hash,
-      salt: user.password_salt,
-      algo: user.password_algo,
-    });
-  }
-  if (user.password) {
-    // Conta legada que ainda não passou pela migração de hash.
-    return constantTimeEquals(user.password, password);
-  }
-  return false;
+  if (!user.password_hash) return false;
+  return verifyPassword(password, {
+    hash: user.password_hash,
+    salt: user.password_salt,
+    algo: user.password_algo,
+  });
 }
 
 export async function loginUser(
@@ -603,7 +594,7 @@ export async function loginUser(
 ): Promise<{ success: boolean; error?: string; user?: User }> {
   try {
     const user = await db.getFirstAsync<User & StoredCredentials>(
-      `SELECT id, name, email, password, password_hash, password_salt, password_algo
+      `SELECT id, name, email, password_hash, password_salt, password_algo
        FROM users WHERE email = ? COLLATE NOCASE`,
       email.trim().toLowerCase(),
     );
@@ -616,14 +607,14 @@ export async function loginUser(
       return { success: false, error: 'Senha incorreta.' };
     }
 
-    // Migra contas legadas (texto puro ou hash v1) para o KDF atual sem pedir
-    // nada extra ao usuário. Se a gravação falhar, o login continua válido e
-    // a próxima tentativa tenta migrar de novo.
-    if (!user.password_hash || user.password_algo !== PASSWORD_ALGO) {
+    // Migra contas legadas (hash v1) para o KDF atual sem pedir nada extra ao
+    // usuário. Se a gravação falhar, o login continua válido e a próxima
+    // tentativa tenta migrar de novo.
+    if (user.password_algo !== PASSWORD_ALGO) {
       try {
         const upgraded = await hashPassword(password);
         await db.runAsync(
-          `UPDATE users SET password_hash = ?, password_salt = ?, password_algo = ?, password = ''
+          `UPDATE users SET password_hash = ?, password_salt = ?, password_algo = ?
            WHERE id = ?`,
           upgraded.hash,
           upgraded.salt,
@@ -680,7 +671,7 @@ export async function changePassword(
       return { success: false, error: passwordError };
     }
     const user = await db.getFirstAsync<StoredCredentials>(
-      `SELECT password, password_hash, password_salt, password_algo
+      `SELECT password_hash, password_salt, password_algo
        FROM users WHERE id = ?`,
       userId,
     );
@@ -695,7 +686,7 @@ export async function changePassword(
 
     const { hash, salt, algo } = await hashPassword(newPassword);
     await db.runAsync(
-      `UPDATE users SET password_hash = ?, password_salt = ?, password_algo = ?, password = ''
+      `UPDATE users SET password_hash = ?, password_salt = ?, password_algo = ?
        WHERE id = ?`,
       hash,
       salt,

@@ -1,10 +1,10 @@
 # Mapa de dados pessoais — LiftRank (LGPD)
 
-**Versão:** 1.2\
+**Versão:** 1.3\
 **Data:** 28/12/2026\
 **Responsável:** mantenedor do LiftRank\
 **Classificação:** documento interno — não é publicado no app nem no GitHub Pages\
-**Status:** aprovado para uso interno em 28/12/2026 (S-17; revisões S-18 e S-19); documento técnico, não substitui parecer jurídico\
+**Status:** aprovado para uso interno em 28/12/2026 (S-17; revisões S-18, S-19 e S-21); documento técnico, não substitui parecer jurídico\
 **Canal de privacidade:** contato.liftrank@gmail.com
 
 Este documento registra quais dados pessoais o LiftRank trata, onde ficam, para quê, com qual base
@@ -15,7 +15,7 @@ porte atual do aplicativo.
 ## 1. Resumo e arquitetura de dados
 
 - O LiftRank é um aplicativo **local e offline** (React Native + Expo, Android). Os dados de conta
-  e treino ficam em um banco SQLite privado do aplicativo (`liftrank.db`, schema v5) no aparelho.
+  e treino ficam em um banco SQLite privado do aplicativo (`liftrank.db`, schema v6) no aparelho.
 - **Não há backend, conta em servidor, sincronização em nuvem, anúncios, analytics, rastreadores,
   perfilamento ou IA.** O desenvolvedor não recebe nem acessa remotamente os dados locais de conta
   ou treino.
@@ -34,7 +34,7 @@ porte atual do aplicativo.
 
 | Categoria | Dados pessoais | Onde fica | Finalidade | Base legal (LGPD) | Retenção e descarte |
 |---|---|---|---|---|---|
-| **Conta (opcional)** | Nome, e-mail, `id` local, data de criação (`created_at`) e credenciais derivadas: `password_hash`, `password_salt` e `password_algo` (PBKDF2-HMAC-SHA256 com 10 mil iterações + salt por usuário). A senha em texto puro nunca é armazenada. A coluna legada `password` existe no schema mas fica vazia (`''`) após a migração v4; sua remoção está no S-21. | `liftrank.db` → tabela `users`, no armazenamento privado do app. | Cadastro local opcional, login, exibição do nome no app, alteração de senha, exclusão da conta e atendimento de direitos. | Execução de contrato ou procedimentos preliminares (art. 7º, V) para cadastro/autenticação; legítimo interesse (art. 7º, IX) para segurança do login (hash e atraso progressivo). | Até o titular excluir a conta no app (cascata), apagar os dados do app ou desinstalar. Sem backup automático e sem cópia remota. |
+| **Conta (opcional)** | Nome, e-mail, `id` local, data de criação (`created_at`) e credenciais derivadas: `password_hash`, `password_salt` e `password_algo` (PBKDF2-HMAC-SHA256 com 10 mil iterações + salt por usuário). A senha em texto puro nunca é armazenada; a coluna legada `password` foi removida na migração v6 (S-21). | `liftrank.db` → tabela `users`, no armazenamento privado do app. | Cadastro local opcional, login, exibição do nome no app, alteração de senha, exclusão da conta e atendimento de direitos. | Execução de contrato ou procedimentos preliminares (art. 7º, V) para cadastro/autenticação; legítimo interesse (art. 7º, IX) para segurança do login (hash e atraso progressivo). | Até o titular excluir a conta no app (cascata), apagar os dados do app ou desinstalar. Sem backup automático e sem cópia remota. |
 | **Perfil convidado (modo local)** | Nenhum dado de conta (sem nome, e-mail, senha ou hash). Os treinos ficam associados ao identificador local padrão (`user_id = 1`) no aparelho. | `liftrank.db` (`plan`, `sessions`, `sets`, `cardio`) + sessão `{ version: 1, mode: 'guest' }` no SecureStore. | Permitir usar o app sem cadastro. | Execução de contrato (art. 7º, V) na funcionalidade essencial do app; não há envio de dados ao desenvolvedor. | Até o titular limpar os dados do app ou desinstalar; o modo convidado não expira (a sessão só sai no logout/limpeza). |
 | **Treino** | Plano semanal (`weekday`, exercício), sessões (`date`, `created_at`), séries (`weight` em kg, `reps`, `created_at`), cardio (`minutes`, `created_at`) e identificadores locais (`id`, `user_id`, `session_id`, `exercise_id`). O catálogo `exercises` (27 exercícios padrão) é fixo do app e não contém dados pessoais. | `liftrank.db` → tabelas `plan`, `sessions`, `sets` e `cardio`, no armazenamento privado do app. | Exibir o treino do dia, registrar e consultar histórico, calcular estatísticas, progressão de carga e resumo semanal. | Execução de contrato (art. 7º, V) — funcionalidade essencial do app; o desenvolvedor não acessa nem recebe esses dados. | Até o titular apagar séries/sessões/exercícios do plano nas telas, excluir a conta (cascata), limpar os dados do app ou desinstalar. |
 | **Gamificação** | XP, nível e indicador de sequência (`streak`) **derivados em memória** do volume total e do número de sessões (`computeLevel`); não há tabela nem coluna própria. | Memória durante o uso do app; derivados de `sets` e `sessions`. | Exibir progresso e motivação (HUD, drawer, cartão de evolução). | Execução de contrato (art. 7º, V), a mesma base dos dados de treino; sem armazenamento separado. | Não é armazenado à parte; acompanha a retenção dos treinos que o originam. |
@@ -54,7 +54,7 @@ porte atual do aplicativo.
   senha curta continuam entrando.
 - **Exportação:** os nomes dos arquivos usam a data local da exportação; o backup JSON tem
   `version: 2`, `exportedAt` e os blocos `exercises`, `plan`, `sessions`, `sets`, `cardio` e
-  `users`. Nem o hash/salt da senha nem a coluna legada `password` entram na exportação.
+  `users`. Nem o hash/salt da senha entra na exportação.
 - **Sessão:** a expiração de 7 dias só vale para conta; o último uso é atualizado ao abrir/voltar
   ao app e ao ir para segundo plano. O token/refresh remoto não existe porque não há backend
   (S-23).
@@ -208,12 +208,13 @@ legal) e eventuais registros de terceiros nas páginas públicas (política do G
   migração silenciosa de contas antigas (S-07/S-09); atraso progressivo no login (S-15); sessão
   mínima no SecureStore com expiração após 7 dias sem uso (S-20/S-16); exclusão em cascata (S-10);
   isolamento por `user_id` coberto por testes (S-11); logs só em `__DEV__` sem dados sensíveis
-  (S-13); aviso antes de exportar e nomes claros de arquivo (S-14); backup Android desativado.
+  (S-13); aviso antes de exportar e nomes claros de arquivo (S-14); backup Android desativado;
+  coluna legada `password` removida do schema na v6 (S-21).
 - **Lacunas e riscos monitorados:** banco SQLite sem criptografia própria (avaliação no S-22);
   aparelho comprometido/desbloqueado dá acesso aos dados locais; não há verificação de e-mail nem
   edição de nome/e-mail no app (V7); retenção e descarte formalizados no S-18 (seção 7 e Política
   de Privacidade); resposta a incidentes formalizada no S-19
-  (`plano_resposta_incidentes.md`); coluna legada `password` vazia a remover no S-21.
+  (`plano_resposta_incidentes.md`).
 - **Incidentes:** como não há backend nem coleta centralizada, um incidente de dados pessoais
   relevantes dependeria de acesso indevido ao aparelho do titular, a arquivos exportados por ele
   ou ao canal de e-mail/contas do mantenedor. O procedimento de identificação, contenção,
@@ -225,8 +226,8 @@ legal) e eventuais registros de terceiros nas páginas públicas (política do G
 - Lei nº 13.709/2018 (LGPD), em especial arts. 7º, 11, 14, 18, 37 e 48.
 - `docs/privacidade.html` (S-04, atualizada no S-16 e no S-18), `docs/termos.html` (S-08) e
   `docs/excluir-conta.html` (S-06).
-- `plano_resposta_incidentes.md` (S-19), `backlog_seguranca.md` (S-17/S-18/S-19),
-  `IDEIAS_seguranca.md` (seções 2.2, 2.4, 3.2 e Fases 4/5) e `HISTORICO.md` (Etapas 21 a 23).
+- `plano_resposta_incidentes.md` (S-19), `backlog_seguranca.md` (S-17/S-18/S-19/S-21),
+  `IDEIAS_seguranca.md` (seções 2.2, 2.4, 3.2 e Fases 4/5) e `HISTORICO.md` (Etapas 21 a 24).
 - Código de referência: `LiftRankApp/src/db/migrate.ts`, `LiftRankApp/src/db/repo.ts`,
   `LiftRankApp/src/store/auth-store.ts`, `LiftRankApp/src/utils/login-throttle.ts`,
   `LiftRankApp/src/utils/export-files.ts`, `LiftRankApp/src/utils/app-links.ts`,
@@ -237,6 +238,7 @@ legal) e eventuais registros de terceiros nas páginas públicas (política do G
 | 1.0 | 28/12/2026 | Versão inicial (S-17): inventário por categoria, finalidades, bases legais, retenção atual, onde fica, compartilhamento, direitos e lacunas (S-18/S-19/S-21/S-22). | Mantenedor (uso interno) |
 | 1.1 | 28/12/2026 | Regra formal de retenção e descarte (S-18): prazos por categoria (conta/treinos até exclusão/limpeza/desinstalação; sessão de conta até 7 dias sem uso; tentativas até login bem-sucedido; cache até sobrescrita/limpeza; e-mails até 12 meses após o encerramento, salvo dever legal), efeitos de exclusão/limpeza/desinstalação e Política de Privacidade (seção 8) alinhada. | Mantenedor (uso interno) |
 | 1.2 | 28/12/2026 | Resposta a incidentes formalizada (S-19): `plano_resposta_incidentes.md` (identificação, contenção, avaliação, comunicação à ANPD/titulares, correção, encerramento e ficha-modelo); seção 8 atualizada apontando o procedimento. | Mantenedor (uso interno) |
+| 1.3 | 28/12/2026 | Remoção da coluna legada `password` (S-21): schema v6 reconstrói `users` sem a coluna (dados/FKs preservados), inventário e seção 8 atualizados; exportação não continha e continua sem hash/salt. | Mantenedor (uso interno) |
 
 **Revisar este mapa** sempre que houver nova categoria de dado, backend/sincronização, pagamentos,
 IA, dados de saúde/antropométricos, mudança de faixa etária, novo fornecedor/operador ou antes de
