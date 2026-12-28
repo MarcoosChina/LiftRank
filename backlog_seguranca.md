@@ -24,7 +24,11 @@ status e critério de conclusão.
 > internos corretos; o checklist consolidado do que depende do Console/AAB
 > e das validações manuais no aparelho está em "Checklist de fechamento
 > pré-lançamento". Enquanto o Console não estiver
-> disponível, não há item P0–P2 desbloqueado para executar. O S-22
+> disponível, não há item P0–P2 desbloqueado para executar; as decisões e
+> processos acionáveis pré-lançamento (restauração de backup, licenças,
+> gestão de vulnerabilidades, contas do mantenedor, revisão de código,
+> revisão jurídica e registro de riscos) estão na seção "Decisões e processos
+> antes do lançamento" do mesmo checklist. O S-22
 > (avaliar criptografia do SQLite/SQLCipher) foi concluído: decisão
 > registrada em `decisao_criptografia_sqlite.md` v1.0 de **não adotar o
 > SQLCipher agora**, mantendo os controles compensatórios, com risco
@@ -936,13 +940,17 @@ enquanto a arquitetura não mudar:
 3. **Preparar a loja:** S-05 (⛔ bloqueado pelo acesso ao Play Console; URL de exclusão já publicada).
 4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 ✅ → S-14 ✅ → S-15 ✅ → S-16 ✅ → S-17 ✅ → S-18 ✅ → S-19 ✅ → S-21 ✅ → S-22 ✅ (P1 e P2 completos; S-22 avaliado com decisão de não adotar SQLCipher agora).
 5. **Publicar:** S-08 ✅ (Termos publicados e linkados no app; URL conferida em 28/12/2026 — HTTP 200).
-6. **Depois do lançamento:** P3 (S-23 a S-27) conforme prioridade de produto; P2 completo.
+6. **Antes de publicar:** fechar as decisões e processos do checklist
+   (restauração de backup, licenças, vulnerabilidades, contas do mantenedor,
+   revisão de código, revisão jurídica e registro de riscos), o S-05 e as
+   validações manuais.
+7. **Depois do lançamento:** P3 (S-23 a S-27) conforme prioridade de produto; P2 completo.
 
 ## Checklist de fechamento pré-lançamento
 
 Revisado em 28/12/2026. Reúne o que ainda depende de fatores externos ao
-repositório (Play Console/AAB e aparelho físico/Expo Go), sem alterar código
-nem arquitetura.
+repositório (Play Console/AAB e aparelho físico/Expo Go) e as decisões e
+processos acionáveis que não são itens P0–P3 do backlog.
 
 ### URLs públicas (conferidas em 28/12/2026)
 
@@ -1005,11 +1013,49 @@ existente antes de atualizar:
 - [ ] **S-21 (migração v6):** atualizar o app sobre um banco v5 existente e
   confirmar login com conta existente, cadastro novo e dados preservados.
 
+### Decisões e processos antes do lançamento
+
+Itens acionáveis que não têm código no app atual; cada um deve ser decidido
+ou registrado antes de enviar à loja:
+
+- [ ] **Restauração de backup:** hoje o app só exporta JSON/CSV
+  (`repo.ts`: `exportDatabaseBackup` e `exportWorkoutsCsv`); não há
+  importação/restauração. Decidir entre implementar import/restore ou
+  registrar formalmente que o arquivo é apenas exportação (com aviso na
+  política/estatísticas, se necessário) e validar manualmente o JSON gerado.
+- [ ] **Licenças de terceiros (#29):** conferir e registrar as licenças das
+  bibliotecas npm, das fontes `@expo-google-fonts/*` (Barlow, JetBrains
+  Mono, Oswald e Press Start 2P — verificar OFL/Apache e avisos exigidos),
+  dos ícones/imagens/sons em `assets/` e de qualquer conteúdo de terceiros;
+  gerar/guardar o aviso de licenças.
+- [ ] **Gestão de vulnerabilidades (#39):** definir cadência de `npm audit`,
+  `expo-doctor` e atualização do SDK; revisar periodicamente os alertas
+  residuais (24 em 28/12/2026: 20 moderados, 4 altos, 0 críticos; 3
+  moderados de produção e nenhum alto em produção) e registrar decisões.
+- [ ] **Contas, 2FA e segredos do mantenedor (#38):** ativar 2FA e acesso
+  mínimo nas contas GitHub, Expo/EAS, Play Console e e-mail
+  `contato.liftrank@gmail.com`; registrar onde ficam credenciais/recuperação.
+  O app não tem backend nem segredos no bundle.
+- [ ] **Revisão de código e segurança (#37):** definir checklist de revisão
+  antes de releases/publicação e se haverá revisão independente; já existe o
+  fluxo de branch isolada + revisão de diff + testes.
+- [ ] **Revisão jurídica:** validar Política de Privacidade, Termos de Uso e
+  `mapa_dados_lgpd.md` com profissional qualificado antes do lançamento (os
+  documentos declaram que não substituem parecer jurídico).
+- [ ] **Registro consolidado de riscos e decisões de lançamento:** consolidar
+  em um documento a decisão do S-22 (não adotar SQLCipher agora, com gatilhos
+  e risco residual), o backup apenas de exportação, as pendências manuais
+  aceitas e a checklist de lançamento.
+- [ ] **Opcional — “Meus dados” / V7:** avaliar tela dedicada para visualizar
+  dados da conta e edição de nome/e-mail no app (V7 do backlog visual); hoje a
+  consulta é feita pela exportação e a correção pode ser pedida pelo canal de
+  suporte.
+
 ### Itens sem pendência manual específica
 
 S-01, S-02, S-03, S-04, S-06, S-13, S-17, S-18, S-19 e S-22: cobertos por
 código/testes/documentação e, quando aplicável, pelas URLs conferidas acima.
-S-23 a S-27 seguem condicionais (P3).
+S-23 a S-27 seguem condicionais (P3) e não são pendências do app atual.
 
 ## Como atualizar este backlog
 
@@ -1059,3 +1105,4 @@ Uma tarefa só fecha quando:
 | 28/12/2026 | S-21 concluído (branch `feature/remover-coluna-password`): schema v6 remove a coluna legada `password` reconstruindo `users` com dados/FKs preservados, remove o fallback de texto puro do login/troca de senha, adiciona teste de migração v5 → v6 com SQLite real e atualiza `mapa_dados_lgpd.md` para v1.3; 129 testes passando em 13 suites; próximo executável é S-22 (avaliação do SQLCipher). |
 | 28/12/2026 | S-22 concluído (branch `feature/avaliar-sqlcipher`): decisão registrada em `decisao_criptografia_sqlite.md` v1.0 — **não adotar o SQLCipher agora** — com análise de custo/benefício no Expo SDK 58 (build nativo, chave no SecureStore, migração do banco em texto puro, `withExclusiveTransactionAsync`/`kv-store`, indisponibilidade no Expo Go/web), controles compensatórios, risco residual aceito, 6 gatilhos de revisão e roteiro alternativo; `mapa_dados_lgpd.md` v1.4; sem alteração de código do app; 129 testes passando em 13 suites; P2 completo (8/8) e geral 21/27; próximo é S-05 (bloqueado pelo Play Console); P3 condicional. |
 | 28/12/2026 | Pendências pré-lançamento revisadas (branch `docs/fechar-pendencias-pre-lancamento`): URLs de privacidade, Termos e exclusão conferidas em 28/12/2026 (HTTP 200; pendência de 404 de `termos.html` encerrada), notas de S-04/S-06/S-08 atualizadas e checklist consolidado do Play Console/AAB e das validações manuais no aparelho adicionado; sem alteração de código; 129 testes seguindo em 13 suites. |
+| 28/12/2026 | Plano de segurança ajustado ao app real (branch `docs/ajustar-plano-seguranca`): `IDEIAS_seguranca.md` corrigido (processo interno já formalizado no S-17) e itens condicionais/futuros marcados como `[N/A]` hoje no roadmap e no checklist; seção "Decisões e processos antes do lançamento" adicionada a este checklist (restauração de backup, licenças #29, gestão de vulnerabilidades #39, contas/2FA/segredos #38, revisão de código #37, revisão jurídica, registro de riscos e opcional Meus dados/V7); sem alteração de código; 129 testes seguindo em 13 suites. |

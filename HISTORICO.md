@@ -31,6 +31,7 @@
 - [Etapa 24 — Remoção da coluna legada `password` (S-21)](#etapa-24--remoção-da-coluna-legada-password-s-21)
 - [Etapa 25 — Avaliação do SQLCipher e decisão de não adotar agora (S-22)](#etapa-25--avaliação-do-sqlcipher-e-decisão-de-não-adotar-agora-s-22)
 - [Etapa 26 — Fechamento das pendências pré-lançamento](#etapa-26--fechamento-das-pendências-pré-lançamento)
+- [Etapa 27 — Plano de segurança ajustado ao app real](#etapa-27--plano-de-segurança-ajustado-ao-app-real)
 
 ---
 
@@ -1795,13 +1796,81 @@ espalhadas entre backlog e histórico.
 
 ---
 
+## Etapa 27 — Plano de segurança ajustado ao app real
+
+**Período:** dezembro de 2026
+**Branch:** `docs/ajustar-plano-seguranca`
+**Commits:** commit de documentação desta branch (sem alteração de código do app)
+
+### 1. O problema
+
+O `IDEIAS_seguranca.md` ainda listava como pendências vários itens de
+backend, pagamentos, IA e operação que não se aplicam ao app atual (local,
+offline e sem backend), o que fazia o checklist parecer ter dezenas de
+bloqueios pré-lançamento. Também havia uma linha desatualizada dizendo que
+faltava formalizar o processo de contato sobre privacidade, embora ele já
+estivesse na seção 6 do `mapa_dados_lgpd.md` (S-17). Faltava ainda registrar
+no backlog os processos acionáveis que não são itens P0–P3 (restauração de
+backup, licenças, gestão de vulnerabilidades, contas do mantenedor, revisão
+de código, revisão jurídica e registro de riscos).
+
+### 2. A decisão
+
+- **Separar o que é pendência real do que é condicional/futuro:** itens que
+  só existem com backend/sincronização, pagamentos, IA ou operadores passam a
+  `[N/A]` (não se aplica hoje), sem marcar como feito o que não existe.
+- **Manter como pendentes os processos acionáveis pré-lançamento**, agora
+  consolidados no checklist do `backlog_seguranca.md` com o que já existe no
+  código (ex.: exportação JSON/CSV sem import/restore).
+- **Corrigir a informação desatualizada** apontando para o processo já
+  formalizado no mapa LGPD (S-17).
+
+### 3. O que foi entregue
+
+- `IDEIAS_seguranca.md`:
+  - linha de contato sobre privacidade corrigida (e-mail, prazo e processo
+    interno na seção 6 do `mapa_dados_lgpd.md`; consentimento `N/A hoje`);
+  - legenda `[N/A]` e ajustes na tabela "O que já existe" (verificação de
+    e-mail, backups automáticos, pagamentos/IA e criptografia do SQLite);
+  - Fases 1–8 do roadmap com itens condicionais marcados como `[N/A]` e
+    notas de escopo; ambientes como `[~]` e requisitos das lojas como `[~]`
+    (S-05 preparado, bloqueado pelo Console/AAB);
+  - checklist da seção 7 atualizado (MFA, monitoramento e Comercial/IA como
+    `[N/A]`; backups/restauração mantidos como pendentes com a decisão sobre
+    import/restore).
+- `backlog_seguranca.md`: nova subseção **Decisões e processos antes do
+  lançamento** no checklist pré-lançamento, além de "Próximo a fazer",
+  ordem de execução e registro de mudanças atualizados.
+- Este histórico (Etapa 27).
+
+### 4. Como foi validado
+
+- Conferência no código: `LiftRankApp/src/db/repo.ts` tem
+  `exportDatabaseBackup` e `exportWorkoutsCsv`, sem fluxo de import/restore;
+  o app não tem backend nem segredos no bundle; `package.json` usa fontes
+  `@expo-google-fonts/*` e assets locais.
+- Sem alteração de código do app: `npx tsc --noEmit`, `npx expo lint` e
+  `npx jest --ci` → 129/129 (13 suites) continuam passando.
+- **Pendências mantidas:** decisões/processos do checklist, validações
+  manuais no aparelho/Expo Go e S-05 (Play Console/AAB).
+
+### 5. Próximos passos
+
+1. Fechar as decisões e processos pré-lançamento do checklist (começando por
+   decidir sobre restauração de backup e registrar riscos/licenças).
+2. S-05: Play Console + AAB de produção (bloqueado por acesso externo) e
+   validações manuais no aparelho.
+3. P3 (S-23 a S-27) permanece condicional/futuro até decisão de produto.
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
 4. **Validação:** tipos, lint e 129 testes (13 suites).
-5. **Próximo passo:** preencher o Play Console (S-05) e validar as pendências manuais no aparelho (checklist no `backlog_seguranca.md`); URLs públicas conferidas em 200, SQLCipher avaliado no S-22 (não adotar agora) e P3 (S-23 a S-27) fica para depois do lançamento.
+5. **Próximo passo:** fechar as decisões e processos do checklist no `backlog_seguranca.md` (restauração de backup, licenças, vulnerabilidades, contas do mantenedor, revisão de código, revisão jurídica e registro de riscos), preencher o Play Console (S-05) e validar as pendências manuais no aparelho; URLs públicas conferidas em 200, SQLCipher avaliado no S-22 (não adotar agora), itens condicionais marcados como N/A hoje e P3 (S-23 a S-27) fica para depois do lançamento.
 
 ## Glossário rápido
 
