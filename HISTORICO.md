@@ -27,6 +27,7 @@
 - [Etapa 20 — Expiração de sessão de conta após 7 dias (S-16)](#etapa-20--expiração-de-sessão-de-conta-após-7-dias-s-16)
 - [Etapa 21 — Mapa de dados LGPD formal (S-17)](#etapa-21--mapa-de-dados-lgpd-formal-s-17)
 - [Etapa 22 — Retenção e descarte formalizados (S-18)](#etapa-22--retenção-e-descarte-formalizados-s-18)
+- [Etapa 23 — Procedimento de resposta a incidentes (S-19)](#etapa-23--procedimento-de-resposta-a-incidentes-s-19)
 
 ---
 
@@ -1483,13 +1484,89 @@ de conta apaga e o que a desinstalação elimina, refletido na política.
 
 ---
 
+## Etapa 23 — Procedimento de resposta a incidentes (S-19)
+
+**Período:** dezembro de 2026
+**Branch:** `feature/resposta-incidentes`
+**Commits:** commit de documentação desta branch (sem alteração de código do app)
+
+### 1. O problema
+
+O LiftRank já tinha Política de Privacidade, Termos, mapa de dados LGPD
+(`mapa_dados_lgpd.md` v1.1), retenção/descarte formalizados e canal de
+atendimento, mas não havia um procedimento escrito para o mantenedor agir
+diante de um incidente de segurança ou de dados pessoais. O S-19 pedia um
+documento curto com identificação, contenção, avaliação, correção e
+comunicação à ANPD quando aplicável, acessível ao mantenedor.
+
+### 2. A decisão
+
+- **Documento interno:** `plano_resposta_incidentes.md` na raiz, fora de
+  `docs/` (que é público no GitHub Pages), versionado como v1.0 e aprovado
+  para uso interno em 28/12/2026. É um documento técnico/operacional e não
+  substitui parecer jurídico.
+- **Proporcional ao app real:** como o LiftRank é local/offline e não tem
+  backend, logs de produção nem monitoramento, os canais de risco listados
+  são o aparelho do titular, os arquivos exportados por ele, o canal de
+  e-mail de suporte, as contas do mantenedor/repositório/Pages, EAS/Play e
+  as dependências do app.
+- **Etapas fechadas:** identificação e registro com ficha e classificação
+  (baixo/médio/alto); contenção por cenário (revogar sessões/senhas e 2FA,
+  remover conteúdo público, rotacionar segredos, pausar distribuição se
+  necessário e orientar o titular sobre aparelho/arquivo); avaliação de
+  risco/dano relevante (art. 48 da LGPD), dados sensíveis (art. 11) e
+  menores (art. 14); correção/prevenção em branch isolada com validação;
+  encerramento, lições aprendidas e retenção mínima do registro.
+- **Comunicação:** à ANPD quando houver risco/dano relevante, citando o
+  prazo geral de 3 dias úteis da Resolução CD/ANPD nº 15/2024 e a
+  necessidade de conferir a regra vigente e a aplicabilidade a agente de
+  pequeno porte no caso concreto; aos titulares quando aplicável; e registro
+  fundamentado quando a decisão for não comunicar.
+- **Ficha-modelo:** seção 8 do documento, com campos essenciais sem copiar
+  senhas, hashes, tokens ou dados de treino.
+
+### 3. O que foi entregue
+
+- `plano_resposta_incidentes.md` v1.0: escopo/canais de risco,
+  identificação e registro, contenção, avaliação, comunicação à
+  ANPD/titulares, correção e prevenção, encerramento/lições aprendidas,
+  ficha-modelo e referências.
+- `mapa_dados_lgpd.md` v1.2: seção 8 aponta o procedimento (em vez de
+  "será formalizado no S-19"), referências e histórico de revisões.
+- `backlog_seguranca.md`: S-19 concluído, progresso 19/27 e P2 6/8, próximo
+  executável S-21, roteiro e registro de 28/12 atualizados.
+- `IDEIAS_seguranca.md`: #34/#35, Fase 4/5, checklist de operação, riscos,
+  resumo e próximos passos atualizados.
+- Este histórico (Etapa 23).
+
+### 4. Como foi validado
+
+- Revisão cruzada do procedimento com o app real: `mapa_dados_lgpd.md`
+  (inventário, seção 7 e canais de terceiros), `docs/privacidade.html`
+  (seções 8–10), ausência de backend/logs de produção e canais oficiais
+  (`contato.liftrank@gmail.com`, GitHub Pages, Play Console, ANPD).
+- Sem alteração de código do app: `npx tsc --noEmit`, `npx expo lint` e
+  `npx jest --ci` → 129/129 (12 suites) continuam passando.
+- **Pendência manual:** nenhuma específica do S-19; seguem as pendências
+  manuais anteriores (S-20, S-07, S-08, S-09, S-10, S-11, S-12, S-14, S-15 e
+  S-16).
+
+### 5. Próximos passos
+
+1. S-21: remover a coluna legada `password` (vazia após a migração v4).
+2. S-22: avaliar criptografia do SQLite (SQLCipher).
+3. S-05: Play Console (bloqueado pelo acesso ao Play Console/AAB); validar
+   as pendências manuais no aparelho/Expo Go.
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
 4. **Validação:** tipos, lint e 129 testes (12 suites).
-5. **Próximo passo:** preencher o Play Console (S-05), seguir para os itens P2 (S-19 em diante) e lançar.
+5. **Próximo passo:** preencher o Play Console (S-05), seguir para os itens P2 (S-21 em diante) e lançar.
 
 ## Glossário rápido
 

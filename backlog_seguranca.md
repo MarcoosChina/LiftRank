@@ -19,14 +19,18 @@ status e critério de conclusão.
 > Motivo: depende do seu acesso ao Play Console e do AAB de produção. As
 > respostas estão preparadas no item S-05 abaixo, a política está publicada
 > e a página web de exclusão já está no ar. Enquanto o Console não estiver
-> disponível, o próximo item executável é **S-19 — Procedimento de
-> resposta a incidentes** (`P2`, `S`), seguido de **S-21 — Remover a
-> coluna legada `password`** (ou S-22, conforme prioridade). O S-18
-> (retenção e descarte) foi concluído: a regra formal está na seção 7 do
-> `mapa_dados_lgpd.md` (v1.1) e na Política de Privacidade (seção 8), com
-> prazos por categoria (conta/treinos até exclusão/limpeza/desinstalação;
-> sessão de conta até 7 dias sem uso; tentativas de login até sucesso;
-> cache até sobrescrita/limpeza; e-mails de suporte até 12 meses após o
+> disponível, o próximo item executável é **S-21 — Remover a coluna
+> legada `password`** (`P2`, `S`), seguido de **S-22 — Avaliar
+> criptografia do SQLite (SQLCipher)**. O S-19 (procedimento de resposta
+> a incidentes) foi concluído em `plano_resposta_incidentes.md` (v1.0),
+> com identificação, contenção, avaliação, comunicação à ANPD/titulares
+> quando aplicável, correção, encerramento e ficha-modelo; o mapa de dados
+> foi atualizado para a v1.2. O S-18 (retenção e descarte) foi concluído:
+> a regra formal está na seção 7 do `mapa_dados_lgpd.md` (v1.1) e na
+> Política de Privacidade (seção 8), com prazos por categoria
+> (conta/treinos até exclusão/limpeza/desinstalação; sessão de conta até
+> 7 dias sem uso; tentativas de login até sucesso; cache até
+> sobrescrita/limpeza; e-mails de suporte até 12 meses após o
 > encerramento, salvo dever legal). O S-17 (mapa de dados LGPD formal) foi
 > concluído em `mapa_dados_lgpd.md`: inventário por categoria (conta,
 > convidado, treino, gamificação, sessão, tentativas de login, exportações
@@ -67,9 +71,9 @@ status e critério de conclusão.
 |---|---|---|
 | P0 | 5 | 6 |
 | P1 | 8 | 8 |
-| P2 | 5 | 8 |
+| P2 | 6 | 8 |
 | P3 | 0 | 5 |
-| **Geral** | **18** | **27** |
+| **Geral** | **19** | **27** |
 
 ## Índice
 
@@ -93,7 +97,7 @@ status e critério de conclusão.
 | **S-16** | Expiração de sessão ou bloqueio biométrico | P2 | M | ✅ feito (`af90219`; 7 dias sem uso) |
 | **S-17** | Mapa de dados LGPD formal | P2 | M | ✅ feito (`mapa_dados_lgpd.md`) |
 | **S-18** | Definir retenção e descarte | P2 | S | ✅ feito (`mapa_dados_lgpd.md` v1.1 + política) |
-| **S-19** | Procedimento de resposta a incidentes | P2 | S | ⏳ |
+| **S-19** | Procedimento de resposta a incidentes | P2 | S | ✅ feito (`plano_resposta_incidentes.md`) |
 | **S-20** | Migrar a sessão para `expo-secure-store` | P2 | S | ✅ feito (`135a579`) |
 | **S-21** | Remover a coluna legada `password` | P2 | S | ⏳ |
 | **S-22** | Avaliar criptografia do SQLite (SQLCipher) | P2 | L | ⏳ |
@@ -674,10 +678,39 @@ status e critério de conclusão.
     `tsc`, lint e **129/129 testes em 12 suites** seguem passando
     (validação de regressão, sem mudança de comportamento).
 
-- [ ] **S-19 · Procedimento de resposta a incidentes** · `P2` · `S`
+- [x] **S-19 · Procedimento de resposta a incidentes** · `P2` · `S` · ✅
   - **O que fazer:** documento curto com identificação, contenção,
     avaliação, correção e comunicação à ANPD quando aplicável.
-  - **Pronto quando:** documento acessível ao mantenedor.
+  - **O que foi feito:** documento interno `plano_resposta_incidentes.md`
+    (v1.0, fora de `docs/`, acessível ao mantenedor), fiel ao app
+    local/offline:
+    - escopo com os canais de risco reais (aparelho do titular, arquivos
+      exportados, canal de e-mail, contas do mantenedor/repositório/Pages,
+      EAS/Play e dependências), sem logs de produção ou monitoramento;
+    - identificação e registro com ficha e classificação baixo/médio/alto;
+    - contenção por cenário (revogar sessões/senhas e 2FA, remover conteúdo
+      público, rotacionar segredos, pausar distribuição se preciso, orientar
+      o titular sobre aparelho/arquivo exportado);
+    - avaliação de risco/dano relevante (art. 48 da LGPD), dados sensíveis
+      (art. 11), menores (art. 14) e responsabilidade de terceiros;
+    - comunicação à ANPD (prazo geral de 3 dias úteis da Resolução CD/ANPD
+      nº 15/2024, conferindo regra vigente e aplicabilidade a agente de
+      pequeno porte no caso concreto) e aos titulares quando aplicável, com
+      registro da decisão de não comunicar;
+    - correção/prevenção em branch isolada com validação, encerramento,
+      lições aprendidas, retenção do registro e ficha-modelo na seção 8.
+  - **Decisão registrada:** documento interno aprovado para uso interno em
+    28/12/2026; não é publicado no app/GitHub Pages, não substitui parecer
+    jurídico e deve ser revisado se o app ganhar backend, logs de produção,
+    pagamentos, IA ou outro operador.
+  - **Feito em:** `plano_resposta_incidentes.md`; `mapa_dados_lgpd.md` v1.2
+    (seção 8 e referências); branch `feature/resposta-incidentes`; sem
+    alteração de código do app.
+  - **Pronto quando:** documento acessível ao mantenedor. → procedimento
+    versionado e registrado em `backlog_seguranca.md`,
+    `IDEIAS_seguranca.md` e `HISTORICO.md`; `tsc`, lint e **129/129 testes
+    em 12 suites** seguem passando (validação de regressão, sem mudança de
+    comportamento).
 
 - [x] **S-20 · Migrar a sessão para `expo-secure-store`** · `P2` · `S` · ✅
   - **Por quê:** a sessão era persistida pelo `zustand/middleware/persist` no
@@ -824,7 +857,7 @@ enquanto a arquitetura não mudar:
 1. **Fechar o risco de dados na nuvem:** S-01 ✅ → S-04 ✅.
 2. **Fechar os fluxos de conta:** S-02 ✅ → S-03 ✅ → S-06 ✅.
 3. **Preparar a loja:** S-05 (⛔ bloqueado pelo acesso ao Play Console; URL de exclusão já publicada).
-4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 ✅ → S-14 ✅ → S-15 ✅ → S-16 ✅ → S-17 ✅ → S-18 ✅ (P1 completo; próximo executável P2: S-19).
+4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 ✅ → S-14 ✅ → S-15 ✅ → S-16 ✅ → S-17 ✅ → S-18 ✅ → S-19 ✅ (P1 completo; próximo executável P2: S-21).
 5. **Publicar:** S-08 ✅ (Termos publicados e linkados no app; conferir a URL após o push).
 6. **Depois do lançamento:** P2 e P3 conforme prioridade de produto.
 
@@ -872,3 +905,4 @@ Uma tarefa só fecha quando:
 | 28/12/2026 | S-16 concluído (`af90219`): sessão de conta expira após 7 dias sem uso (`lastActiveAt` no SecureStore, renovado ao abrir/voltar ao app e ao ir para segundo plano), sessões antigas migram, modo convidado não expira, política atualizada e 9 novos testes; 129 testes passando em 12 suites; próximo executável é S-17. |
 | 28/12/2026 | S-17 concluído (`mapa_dados_lgpd.md`, branch `feature/mapa-dados-lgpd`): mapa de dados LGPD interno aprovado para uso interno, com inventário por categoria (conta, convidado, treino, gamificação, sessão, tentativas de login, exportações e suporte), finalidade, base legal, retenção atual, onde fica, dados sensíveis/menores, terceiros e processo de direitos; sem alteração de código; 129 testes seguem passando em 12 suites; próximo executável é S-18 (retenção e descarte). |
 | 28/12/2026 | S-18 concluído (branch `feature/retencao-descarte`): regra formal de retenção e descarte no `mapa_dados_lgpd.md` v1.1 (seção 7) e refletida na Política de Privacidade seções 7 e 8 — conta/treinos até exclusão/limpeza/desinstalação sem retenção pós-exclusão, sessão de conta até 7 dias sem uso, tentativas até login bem-sucedido, cache até sobrescrita/limpeza, e-mails de suporte até 12 meses após o encerramento; exclusão de conta em cascata vs. limpeza/desinstalação de todos os dados locais documentadas; sem alteração de código; 129 testes seguem passando em 12 suites; próximo executável é S-19 (resposta a incidentes). |
+| 28/12/2026 | S-19 concluído (branch `feature/resposta-incidentes`): procedimento interno de resposta a incidentes em `plano_resposta_incidentes.md` v1.0 (identificação, contenção, avaliação, comunicação à ANPD/titulares quando aplicável, correção, encerramento e ficha-modelo), `mapa_dados_lgpd.md` v1.2 apontando o procedimento; sem alteração de código; 129 testes seguem passando em 12 suites; próximo executável é S-21 (coluna legada `password`). |

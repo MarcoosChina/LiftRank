@@ -360,7 +360,14 @@ Cuidados de produto:
   `src`, todas restritas a `__DEV__` e sem e-mail, senha, hash, salt, sessão
   ou conteúdo de treino). Não há log estruturado nem de produção.
 - **#33 Monitoramento:** ❌ não existe.
-- **#34 Resposta a incidentes:** ❌ não documentada.
+- **#34 Resposta a incidentes:** ✅ formalizada no
+  `plano_resposta_incidentes.md` (S-19): identificação/registro, contenção,
+  avaliação, correção, encerramento e ficha-modelo.
+- **#35 Notificação de incidentes:** ✅ critérios e processo no
+  `plano_resposta_incidentes.md` (S-19): avaliação de risco/dano relevante
+  (art. 48 da LGPD), comunicação à ANPD (prazo geral de 3 dias úteis da
+  Resolução CD/ANPD nº 15/2024, conferindo a regra vigente no caso
+  concreto) e aos titulares quando aplicável, com registro da decisão.
 - **#36 Testes de segurança:** há 129 testes (`jest`) em 12 suites, `tsc`,
   `lint` e `expo export --platform android`, incluindo testes de integração
   com SQLite real para exclusão de conta (S-10) e isolamento entre contas
@@ -693,23 +700,30 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 > **Hoje:** a Política de Privacidade está publicada e revisada (S-04),
 > há exportação manual, exclusão de conta no app, página web de exclusão
 > (S-06), Termos de Uso publicados (S-08), canal com prazo/processo, mapa
-> de dados e retenção/descarte formalizados (`mapa_dados_lgpd.md` v1.1,
-> S-17/S-18); resta formalizar a resposta a incidentes (S-19).
+> de dados e retenção/descarte formalizados (`mapa_dados_lgpd.md` v1.2,
+> S-17/S-18) e resposta a incidentes no `plano_resposta_incidentes.md`
+> (S-19).
 
 ### Fase 5 --- Operação segura
 
 - [x] Configurar logs sem segredos. → Revisão do S-13: todos os logs do app
   ficam em `__DEV__` e não imprimem dados sensíveis; não há logs de produção.
 - [ ] Configurar monitoramento e alertas.
-- [ ] Criar plano de resposta a incidentes.
-- [ ] Definir processo de comunicação quando aplicável.
+- [x] Criar plano de resposta a incidentes. → `plano_resposta_incidentes.md`
+  (S-19): identificação, contenção, avaliação, correção e encerramento,
+  com ficha-modelo.
+- [x] Definir processo de comunicação quando aplicável. → Critérios para
+  ANPD (art. 48 da LGPD; Resolução CD/ANPD nº 15/2024, prazo geral de 3
+  dias úteis a confirmar no caso concreto) e titulares no
+  `plano_resposta_incidentes.md` (S-19), seção 5.
 - [ ] Testar restauração de backup.
 - [ ] Definir gestão de vulnerabilidades.
 - [ ] Revisar privilégios administrativos.
 - [ ] Fazer revisão de código.
 
-> **Hoje:** não há logs de produção, monitoramento, plano de incidentes
-> nem backup automático.
+> **Hoje:** não há logs de produção, monitoramento nem backup automático;
+> o plano de incidentes e o processo de comunicação estão documentados
+> (S-19).
 
 ### Fase 6 --- Monetização
 
@@ -830,7 +844,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [x] Logs protegidos. → S-13: 21 chamadas `console.*` em `src` revisadas,
   todas em `__DEV__` e sem dados sensíveis; não há logs de produção.
 - [ ] Monitoramento ativo.
-- [ ] Plano de incidentes documentado.
+- [x] Plano de incidentes documentado. → `plano_resposta_incidentes.md`
+  (S-19), com identificação, contenção, avaliação, comunicação à ANPD/
+  titulares quando aplicável, correção, encerramento e ficha-modelo.
 - [x] Dependências auditadas. → S-12 (`022f3c5`): `expo-doctor` 20/20,
   `expo install --check` limpo, 0 vulnerabilidades críticas; patches do
   SDK 58 alinhados no S-16 (`15f9e19`) e 24 alertas residuais (3 moderados
@@ -927,7 +943,7 @@ Backend: nenhum. Nuvem: nenhuma. Autenticação externa: nenhuma.
 | Média | Banco SQLite não criptografado em repouso; acesso físico ao aparelho expõe os dados. |
 | Média | Sem verificação de e-mail; a sessão de conta expira após 7 dias sem uso (S-16) e o login local tem atraso progressivo após 5 falhas (S-15). |
 | Baixa | Sem backup automático de servidor (existe exportação manual); o backup do sistema Android está desativado. |
-| Baixa | Termos de Uso publicados (S-08); retenção/descarte formalizados no S-18; resta a resposta a incidentes (S-19). |
+| Baixa | Termos de Uso publicados (S-08); retenção/descarte formalizados no S-18 e resposta a incidentes no S-19 (`plano_resposta_incidentes.md`). |
 
 **4. Decisão sobre backend**
 
@@ -976,13 +992,15 @@ direitos, sem alteração de código; retenção e descarte formalizados no S-18
 (`mapa_dados_lgpd.md` v1.1, seção 7, e Política de Privacidade, seções 7 e
 8), com prazos por categoria, efeitos da exclusão/limpeza/desinstalação e
 e-mails de suporte por até 12 meses após o encerramento, sem alteração de
-código.
+código; resposta a incidentes formalizada no S-19
+(`plano_resposta_incidentes.md`, v1.0), com identificação, contenção,
+avaliação, comunicação à ANPD/titulares quando aplicável, correção,
+encerramento e ficha-modelo, e mapa atualizado para v1.2.
 
 1. Preencher a Play Console (S-05, bloqueado por acesso), copiando a URL da
    página de exclusão.
-2. Seguir para os próximos itens P2 (S-19 incidentes, S-21 coluna legada,
-   S-22 SQLCipher). Biometria/PIN opcional e backend/RLS/pagamentos/IA
-   ficam para depois.
+2. Seguir para os próximos itens P2 (S-21 coluna legada, S-22 SQLCipher).
+   Biometria/PIN opcional e backend/RLS/pagamentos/IA ficam para depois.
 3. Só então avaliar backend/RLS/pagamentos/IA (S-23 e seguintes).
 
 **6. Testes necessários**
