@@ -25,6 +25,7 @@
 - [Etapa 18 — Exportação de backup com arquivos reais (S-14)](#etapa-18--exportação-de-backup-com-arquivos-reais-s-14)
 - [Etapa 19 — Atraso progressivo após tentativas de login falhas (S-15)](#etapa-19--atraso-progressivo-após-tentativas-de-login-falhas-s-15)
 - [Etapa 20 — Expiração de sessão de conta após 7 dias (S-16)](#etapa-20--expiração-de-sessão-de-conta-após-7-dias-s-16)
+- [Etapa 21 — Mapa de dados LGPD formal (S-17)](#etapa-21--mapa-de-dados-lgpd-formal-s-17)
 
 ---
 
@@ -1320,13 +1321,95 @@ pelo `expo-doctor`.
 
 ---
 
+## Etapa 21 — Mapa de dados LGPD formal (S-17)
+
+**Período:** dezembro de 2026
+**Branch:** `feature/mapa-dados-lgpd`
+**Commits:** commit de documentação desta branch (sem alteração de código do app)
+
+### 1. O problema
+
+O LiftRank já tinha Política de Privacidade, Termos, exclusão de conta,
+exportação manual, logs restritos e sessão mínima, mas o tratamento de dados
+estava descrito de forma espalhada em `IDEIAS_seguranca.md` e na política.
+Faltava um inventário interno formal por categoria — conta, treino,
+gamificação, sessão, seguranças locais, exportações e suporte — com finalidade,
+base legal, onde cada dado fica, retenção atual e como o titular exerce seus
+direitos. O item S-17 pedia "documento interno aprovado".
+
+### 2. A decisão
+
+- **Documento interno, fora de `docs/`:** `mapa_dados_lgpd.md` na raiz do
+  repositório; a pasta `docs/` é publicada no GitHub Pages, e o mapa é de
+  uso interno/operacional. O documento é técnico e não substitui parecer
+  jurídico.
+- **Fiel ao app real:** cada linha do inventário foi conferida no schema v5
+  (`LiftRankApp/src/db/migrate.ts`), no repositório (`repo.ts`), na sessão do
+  SecureStore, no `kv-store` de tentativas de login, na exportação em
+  `Paths.cache`, no canal de suporte e no `app.json` (`allowBackup: false`).
+- **Bases legais indicadas por operação:** execução de contrato/procedimentos
+  preliminares (art. 7º, V) para conta, treino, sessão e atendimento;
+  legítimo interesse (art. 7º, IX) para segurança do login local (hash,
+  atraso progressivo e expiração); obrigação legal/regulatória (art. 7º, II)
+  para solicitações formais da LGPD. Consentimento (art. 7º, I) não é usado
+  hoje, não há cookies/rastreadores próprios e o mapa também vale como
+  registro simplificado das operações (art. 37).
+- **Gamificação sem armazenamento próprio:** XP, nível e sequência são
+  derivados em memória de `sets`/`sessions` (`computeLevel`), não existem
+  tabela ou coluna específicas.
+- **Dados sensíveis e menores:** o app não coleta dados clínicos,
+  antropométricos, biométricos nem de pagamento; treino é dado pessoal, não
+  automaticamente sensível. Novas categorias de saúde (art. 11) ou público
+  adolescente/criança (art. 14) exigem reavaliação antes do lançamento.
+- **Terceiros e lacunas explícitas:** GitHub Pages, Google Play, Gmail/Google
+  e Expo/EAS aparecem listados sem receberem dados de treino/conta do app;
+  retenção detalhada fica para o S-18, incidentes para o S-19, remoção da
+  coluna legada `password` para o S-21 e SQLCipher para o S-22.
+- **Aprovação:** documento interno aprovado para uso interno pelo mantenedor
+  em 28/12/2026 (S-17).
+
+### 3. O que foi entregue
+
+- `mapa_dados_lgpd.md`: inventário em 8 categorias (conta, perfil convidado,
+  treino, gamificação, sessão ativa, tentativas de login, exportações JSON/CSV
+  e e-mails de suporte), com dados, onde fica, finalidade, base legal,
+  retenção/descarte atuais, minimização, dados sensíveis/menores,
+  compartilhamento e terceiros, direitos do titular com processo do canal,
+  controles de segurança/lacunas e histórico de revisões.
+- `backlog_seguranca.md`: S-17 concluído, progresso 17/27 e P2 4/8, próximo
+  executável S-18, roteiro e registro de 28/12 atualizados.
+- `IDEIAS_seguranca.md`: seção 2.2 (#12–#17, #19, #20), Fase 1, Fase 4,
+  checklist LGPD, riscos, resumo e próximos passos atualizados.
+- Este histórico (Etapa 21).
+
+### 4. Como foi validado
+
+- Revisão cruzada do documento com o schema v5, funções de exportação,
+  chaves de sessão/tentativas de login, links/canal de suporte e
+  `app.json`.
+- Sem alteração de código do app: `npx tsc --noEmit`, `npx expo lint` e
+  `npx jest --ci` → 129/129 (12 suites) continuam passando.
+- **Pendência manual:** nenhuma específica do S-17; seguem as pendências
+  manuais anteriores (S-20, S-07, S-08, S-09, S-10, S-11, S-12, S-14, S-15 e
+  S-16).
+
+### 5. Próximos passos
+
+1. S-18: definir retenção e descarte por categoria, com prazos e reflexo na
+   Política de Privacidade.
+2. S-19: procedimento de resposta a incidentes.
+3. S-05: Play Console (bloqueado pelo acesso ao Play Console/AAB); validar
+   as pendências manuais no aparelho/Expo Go.
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
 4. **Validação:** tipos, lint e 129 testes (12 suites).
-5. **Próximo passo:** preencher o Play Console (S-05), seguir para os itens P2 (S-17 em diante) e lançar.
+5. **Próximo passo:** preencher o Play Console (S-05), seguir para os itens P2 (S-18 em diante) e lançar.
 
 ## Glossário rápido
 

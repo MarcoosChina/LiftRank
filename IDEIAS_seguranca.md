@@ -229,21 +229,27 @@ depende de funcionalidades e tecnologias adotadas.
   em 16/12/2026 (S-04): cobre backup Android desativado, exportação
   manual, exclusão, retenção, direitos LGPD e prazos de contato.
 - **#12–#16 Bases legais, minimização, finalidades, consentimento e
-  cookies:** ainda não formalizados; o app coleta apenas nome, e-mail,
-  senha (hash) e dados de treino.
+  cookies:** ✅ formalizados no mapa interno `mapa_dados_lgpd.md` (S-17):
+  bases legais por operação (art. 7º, V/IX/II), finalidades, minimização
+  (o que o app não coleta), consentimento não usado hoje e ausência de
+  cookies/rastreadores próprios.
 - **#17 Direitos dos titulares:** ✅ canal
-  `contato.liftrank@gmail.com`, prazo de resposta de até 5 dias úteis e
-  orientação na política sobre como exercer os direitos no app; falta
-  registrar o processo interno formal.
+  `contato.liftrank@gmail.com`, prazo de resposta de até 5 dias úteis,
+  orientação na política e processo interno formalizado no
+  `mapa_dados_lgpd.md` (S-17), seção 6.
 - **#18 Exclusão de dados:** ✅ exclusão de conta no drawer remove o
   usuário e apaga plano, sessões, séries e cardio em cascata; também há
   exclusão de sessões de treino, logout e página web de exclusão (S-06).
   Cascata, isolamento e limpeza de sessão cobertos por teste com SQLite
   real (S-10, `8b15b32`).
 - **#19 Retenção:** ⚠️ parcialmente definida na política (S-04) por
-  categoria; falta formalizar o descarte como processo interno (S-18).
-- **#20 Contratos com operadores:** hoje não há operador de dados
-  pessoais; o único serviço externo é o GitHub Pages (página estática).
+  categoria e descrita no `mapa_dados_lgpd.md` (S-17, seção 7); falta
+  formalizar o descarte como regra/processo interno com prazos (S-18).
+- **#20 Contratos com operadores:** hoje não há operador de dados de
+  treino/conta; o `mapa_dados_lgpd.md` (S-17, seção 5) lista os terceiros
+  envolvidos sem dados do app (GitHub Pages, Google Play, Gmail/Google e
+  Expo/EAS); avaliação formal de contratos/transferência internacional fica
+  para quando houver operador ou backend.
 
 #### Categorias de dados previstas
 
@@ -582,8 +588,8 @@ antes de identificar a arquitetura e fazer cópias de segurança.
   manter sem backend por enquanto (app local/offline); migrar só se houver
   sincronização entre aparelhos (S-23).
 - [ ] Separar desenvolvimento, homologação e produção.
-- [~] Documentar modelo de dados. → Schema v5 em `src/db/migrate.ts` e
-  seções 0/3.2; falta inventário LGPD formal (S-17).
+- [x] Documentar modelo de dados. → Schema v5 em `src/db/migrate.ts`,
+  seções 0/3.2 e inventário LGPD formal em `mapa_dados_lgpd.md` (S-17).
 - [x] Versionar migrações. → `PRAGMA user_version`, schema v5 em
   `src/db/migrate.ts`.
 - [~] Configurar HTTPS e domínios. → GitHub Pages em HTTPS; não há backend
@@ -645,15 +651,23 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 
 ### Fase 4 --- LGPD e direitos
 
-- [ ] Criar inventário/mapa de dados.
-- [ ] Definir finalidade e base legal por operação.
-- [ ] Avaliar dados sensíveis e dados de menores.
-- [ ] Definir retenção e descarte.
+- [x] Criar inventário/mapa de dados. → `mapa_dados_lgpd.md` (S-17):
+  inventário em 8 categorias, com onde fica, finalidade, base legal,
+  retenção atual e compartilhamento.
+- [x] Definir finalidade e base legal por operação. → Seções 2 e 3 do
+  `mapa_dados_lgpd.md` (S-17): execução de contrato (art. 7º, V), legítimo
+  interesse de segurança (art. 7º, IX) e obrigação legal (art. 7º, II).
+- [x] Avaliar dados sensíveis e dados de menores. → Seção 4 do
+  `mapa_dados_lgpd.md` (S-17): sem dados clínicos/antropométricos hoje;
+  avaliar arts. 11 e 14 antes de novas categorias ou de público adolescente.
+- [ ] Definir retenção e descarte. → Comportamento atual descrito na seção 7
+  do `mapa_dados_lgpd.md`; regra formal com prazos e política no S-18.
 - [x] Preparar Política de Privacidade. → Publicada e revisada em
   16/12/2026 (S-04, `6b313ae`).
 - [x] Preparar Termos de Uso. → `docs/termos.html` publicado e linkado na tela Sobre e na política (S-08, `f9c89e7`).
-- [~] Criar canal de privacidade. → `contato.liftrank@gmail.com` com prazo
-  de 5 dias úteis; falta processo formal (S-17/S-18).
+- [x] Criar canal de privacidade. → `contato.liftrank@gmail.com`, prazo de
+  5 dias úteis e processo interno descrito na seção 6 do
+  `mapa_dados_lgpd.md` (S-17).
 - [~] Implementar consulta e correção de dados. → Exportação manual e
   edição de treinos/plano; falta edição de nome/e-mail (V7 do backlog visual).
 - [x] Implementar exportação. → Exportação manual JSON/CSV na tela Stats,
@@ -666,8 +680,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 
 > **Hoje:** a Política de Privacidade está publicada e revisada (S-04),
 > há exportação manual, exclusão de conta no app, página web de exclusão
-> (S-06), Termos de Uso publicados (S-08) e canal com prazo; faltam
-> formalizar o mapa de dados e a retenção interna.
+> (S-06), Termos de Uso publicados (S-08), canal com prazo/processo e mapa
+> de dados aprovado (S-17, `mapa_dados_lgpd.md`); faltam formalizar a
+> retenção/descarte (S-18) e a resposta a incidentes (S-19).
 
 ### Fase 5 --- Operação segura
 
@@ -770,9 +785,13 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 
 ### LGPD
 
-- [ ] Mapa de dados documentado. → As seções 0 e 3.2 descrevem o modelo;
-  falta formalizar como inventário LGPD.
-- [ ] Bases legais definidas por finalidade.
+- [x] Mapa de dados documentado. → `mapa_dados_lgpd.md` (S-17): inventário
+  interno por categoria, onde fica, finalidade, base legal, retenção atual
+  e compartilhamento; documento aprovado para uso interno, não substitui
+  parecer jurídico.
+- [x] Bases legais definidas por finalidade. → Seção 3 do
+  `mapa_dados_lgpd.md` (S-17); consentimento não é usado hoje e não há
+  cookies/rastreadores próprios.
 - [x] Política de Privacidade publicada e revisada. →
   <https://marcooschina.github.io/LiftRank/privacidade.html> (S-04,
   `6b313ae`).
@@ -785,10 +804,13 @@ antes de identificar a arquitetura e fazer cópias de segurança.
   <https://marcooschina.github.io/LiftRank/excluir-conta.html> (S-06,
   `9801f0a`), linkada na política.
 - [~] Retenção definida. → A política (S-04) descreve retenção por
-  categoria; falta formalizar o descarte como processo interno (S-18).
-- [~] Canal de atendimento aos titulares. → E-mail
-  `contato.liftrank@gmail.com`, com prazo de 5 dias úteis e prazos legais
-  LGPD descritos na política (S-04); falta processo formal.
+  categoria e a seção 7 do `mapa_dados_lgpd.md` (S-17) registra o
+  comportamento atual; falta formalizar prazos/descarte como regra interna
+  (S-18).
+- [x] Canal de atendimento aos titulares. → E-mail
+  `contato.liftrank@gmail.com`, com prazo de 5 dias úteis, prazos legais
+  LGPD descritos na política (S-04) e processo interno na seção 6 do
+  `mapa_dados_lgpd.md` (S-17).
 
 ### Operação
 
@@ -893,7 +915,7 @@ Backend: nenhum. Nuvem: nenhuma. Autenticação externa: nenhuma.
 | Média | Banco SQLite não criptografado em repouso; acesso físico ao aparelho expõe os dados. |
 | Média | Sem verificação de e-mail; a sessão de conta expira após 7 dias sem uso (S-16) e o login local tem atraso progressivo após 5 falhas (S-15). |
 | Baixa | Sem backup automático de servidor (existe exportação manual); o backup do sistema Android está desativado. |
-| Baixa | Termos de Uso publicados (S-08); restam pendências de processo (mapa LGPD, retenção e resposta a incidentes). |
+| Baixa | Termos de Uso publicados (S-08); restam pendências de processo (retenção/descarte no S-18 e resposta a incidentes no S-19). |
 
 **4. Decisão sobre backend**
 
@@ -935,13 +957,16 @@ espera de 5 s a 30 s após 5 falhas seguidas, contagem regressiva na tela,
 política atualizada e 6 testes do helper; expiração de sessão concluída no
 S-16 (`af90219`), com sessão de conta expirando após 7 dias sem uso,
 renovação do último uso ao abrir/voltar ao app, modo convidado sem expiração,
-política atualizada e 9 novos testes.
+política atualizada e 9 novos testes; mapa de dados LGPD concluído no S-17
+(`mapa_dados_lgpd.md`), aprovado para uso interno, com inventário por
+categoria, finalidade, base legal, retenção atual, terceiros e processo de
+direitos, sem alteração de código.
 
 1. Preencher a Play Console (S-05, bloqueado por acesso), copiando a URL da
    página de exclusão.
-2. Seguir para os próximos itens P2 (S-17 mapa de dados LGPD, S-18 retenção e
-   descarte, S-19 incidentes, S-21 coluna legada, S-22 SQLCipher). Biometria/PIN
-   opcional e backend/RLS/pagamentos/IA ficam para depois.
+2. Seguir para os próximos itens P2 (S-18 retenção e descarte, S-19
+   incidentes, S-21 coluna legada, S-22 SQLCipher). Biometria/PIN opcional
+   e backend/RLS/pagamentos/IA ficam para depois.
 3. Só então avaliar backend/RLS/pagamentos/IA (S-23 e seguintes).
 
 **6. Testes necessários**
