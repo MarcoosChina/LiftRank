@@ -19,13 +19,19 @@ status e critério de conclusão.
 > Motivo: depende do seu acesso ao Play Console e do AAB de produção. As
 > respostas estão preparadas no item S-05 abaixo, a política está publicada
 > e a página web de exclusão já está no ar. Enquanto o Console não estiver
-> disponível, o próximo item executável é **S-18 — Definir retenção e
-> descarte** (`P2`, `S`), seguido de **S-19 — Procedimento de resposta a
-> incidentes**. O S-17 (mapa de dados LGPD formal) foi concluído em
-> `mapa_dados_lgpd.md`: inventário por categoria (conta, convidado, treino,
-> gamificação, sessão, tentativas de login, exportações e suporte), onde
-> fica, finalidade, base legal, retenção atual, dados sensíveis/menores,
-> compartilhamento/terceiros e processo de direitos. O S-16 (expiração de
+> disponível, o próximo item executável é **S-19 — Procedimento de
+> resposta a incidentes** (`P2`, `S`), seguido de **S-21 — Remover a
+> coluna legada `password`** (ou S-22, conforme prioridade). O S-18
+> (retenção e descarte) foi concluído: a regra formal está na seção 7 do
+> `mapa_dados_lgpd.md` (v1.1) e na Política de Privacidade (seção 8), com
+> prazos por categoria (conta/treinos até exclusão/limpeza/desinstalação;
+> sessão de conta até 7 dias sem uso; tentativas de login até sucesso;
+> cache até sobrescrita/limpeza; e-mails de suporte até 12 meses após o
+> encerramento, salvo dever legal). O S-17 (mapa de dados LGPD formal) foi
+> concluído em `mapa_dados_lgpd.md`: inventário por categoria (conta,
+> convidado, treino, gamificação, sessão, tentativas de login, exportações
+> e suporte), onde fica, finalidade, base legal, retenção, dados
+> sensíveis/menores, compartilhamento/terceiros e processo de direitos. O S-16 (expiração de
 > sessão) foi concluído: a sessão de conta expira após 7 dias sem uso, o
 > último uso é renovado ao abrir/voltar ao app e o modo convidado não
 > expira. O S-15 (atraso progressivo após tentativas de login falhas)
@@ -61,9 +67,9 @@ status e critério de conclusão.
 |---|---|---|
 | P0 | 5 | 6 |
 | P1 | 8 | 8 |
-| P2 | 4 | 8 |
+| P2 | 5 | 8 |
 | P3 | 0 | 5 |
-| **Geral** | **17** | **27** |
+| **Geral** | **18** | **27** |
 
 ## Índice
 
@@ -86,7 +92,7 @@ status e critério de conclusão.
 | **S-15** | Atraso progressivo após tentativas falhas | P2 | S | ✅ feito (`a373d50`) |
 | **S-16** | Expiração de sessão ou bloqueio biométrico | P2 | M | ✅ feito (`af90219`; 7 dias sem uso) |
 | **S-17** | Mapa de dados LGPD formal | P2 | M | ✅ feito (`mapa_dados_lgpd.md`) |
-| **S-18** | Definir retenção e descarte | P2 | S | ⏳ |
+| **S-18** | Definir retenção e descarte | P2 | S | ✅ feito (`mapa_dados_lgpd.md` v1.1 + política) |
 | **S-19** | Procedimento de resposta a incidentes | P2 | S | ⏳ |
 | **S-20** | Migrar a sessão para `expo-secure-store` | P2 | S | ✅ feito (`135a579`) |
 | **S-21** | Remover a coluna legada `password` | P2 | S | ⏳ |
@@ -626,10 +632,47 @@ status e critério de conclusão.
     `HISTORICO.md`; `tsc`, lint e **129/129 testes em 12 suites** seguem
     passando (validação de regressão, sem mudança de comportamento).
 
-- [ ] **S-18 · Definir retenção e descarte** · `P2` · `S`
+- [x] **S-18 · Definir retenção e descarte** · `P2` · `S` · ✅
   - **O que fazer:** prazos por categoria, o que a exclusão de conta
     apaga e o que a desinstalação elimina.
-  - **Pronto quando:** regra escrita e refletida na política.
+  - **O que foi feito:**
+    - `mapa_dados_lgpd.md` atualizado para a versão 1.1: nova seção 7
+      (regra formal de retenção e descarte) com prazo por categoria e
+      tabela do efeito de cada ação de descarte; seção 8 e histórico de
+      revisões atualizados;
+    - regra definida: conta e treinos ficam no aparelho até exclusão da
+      conta, apagar os registros, limpar os dados do app ou desinstalar
+      (sem retenção pós-exclusão nem cópia para recuperação); sessão de
+      conta expira em até 7 dias sem uso e a de convidado só sai no
+      logout/limpeza/desinstalação; contador de tentativas zera no login
+      bem-sucedido e, sem sucesso, fica até limpar/desinstalar; cópia de
+      exportação no cache fica até sobrescrita na próxima exportação do
+      mesmo tipo no mesmo dia, limpeza do sistema/app ou desinstalação;
+      **mensagens de e-mail do suporte ficam até 12 meses após o
+      encerramento da solicitação**, salvo dever legal de conservação;
+      backup automático do Android desativado, sem backup em nuvem;
+    - exclusão de conta no drawer remove `users` + `plan`, `sessions`,
+      `sets` e `cardio` em cascata, limpa a sessão e preserva o catálogo
+      `exercises`, outras contas, contador de tentativas e arquivos já
+      exportados; limpar os dados/desinstalar remove todos os dados locais
+      do app (contas, treinos, sessão, contador e cache), sem afetar
+      arquivos salvos fora do app nem e-mails;
+    - `docs/privacidade.html`: seção 7 reforça exclusão imediata/definitiva
+      e irreversível ao limpar/desinstalar (inclusive outras contas); seção
+      8 detalha os prazos por categoria (conta/treinos, sessão de conta e
+      convidado, contador de tentativas, arquivos exportados e mensagens
+      de e-mail com o prazo de 12 meses); data mantida em 28/12/2026.
+  - **Decisão registrada:** prazo de 12 meses para mensagens de e-mail
+    após o encerramento do atendimento (salvo obrigação legal/exercício
+    regular de direitos); nenhuma retenção pós-exclusão para dados locais;
+    sem alteração de código do app.
+  - **Feito em:** branch `feature/retencao-descarte` (commit de
+    documentação; `mapa_dados_lgpd.md` v1.1 + `docs/privacidade.html`).
+  - **Pronto quando:** regra escrita e refletida na política. → regra
+    versionada no mapa, Política de Privacidade atualizada, registrada em
+    `backlog_seguranca.md`, `IDEIAS_seguranca.md` e `HISTORICO.md`;
+    `tsc`, lint e **129/129 testes em 12 suites** seguem passando
+    (validação de regressão, sem mudança de comportamento).
 
 - [ ] **S-19 · Procedimento de resposta a incidentes** · `P2` · `S`
   - **O que fazer:** documento curto com identificação, contenção,
@@ -781,7 +824,7 @@ enquanto a arquitetura não mudar:
 1. **Fechar o risco de dados na nuvem:** S-01 ✅ → S-04 ✅.
 2. **Fechar os fluxos de conta:** S-02 ✅ → S-03 ✅ → S-06 ✅.
 3. **Preparar a loja:** S-05 (⛔ bloqueado pelo acesso ao Play Console; URL de exclusão já publicada).
-4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 ✅ → S-14 ✅ → S-15 ✅ → S-16 ✅ → S-17 ✅ (P1 completo; próximo executável P2: S-18).
+4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 ✅ → S-14 ✅ → S-15 ✅ → S-16 ✅ → S-17 ✅ → S-18 ✅ (P1 completo; próximo executável P2: S-19).
 5. **Publicar:** S-08 ✅ (Termos publicados e linkados no app; conferir a URL após o push).
 6. **Depois do lançamento:** P2 e P3 conforme prioridade de produto.
 
@@ -828,3 +871,4 @@ Uma tarefa só fecha quando:
 | 28/12/2026 | Patches do SDK 58 alinhados (`15f9e19`, `expo install --fix`) para `expo-doctor` 20/20; `npm audit` passou a 24 alertas residuais (20 moderados, 4 altos, 0 críticos), 3 moderados de produção e nenhum alto em produção. |
 | 28/12/2026 | S-16 concluído (`af90219`): sessão de conta expira após 7 dias sem uso (`lastActiveAt` no SecureStore, renovado ao abrir/voltar ao app e ao ir para segundo plano), sessões antigas migram, modo convidado não expira, política atualizada e 9 novos testes; 129 testes passando em 12 suites; próximo executável é S-17. |
 | 28/12/2026 | S-17 concluído (`mapa_dados_lgpd.md`, branch `feature/mapa-dados-lgpd`): mapa de dados LGPD interno aprovado para uso interno, com inventário por categoria (conta, convidado, treino, gamificação, sessão, tentativas de login, exportações e suporte), finalidade, base legal, retenção atual, onde fica, dados sensíveis/menores, terceiros e processo de direitos; sem alteração de código; 129 testes seguem passando em 12 suites; próximo executável é S-18 (retenção e descarte). |
+| 28/12/2026 | S-18 concluído (branch `feature/retencao-descarte`): regra formal de retenção e descarte no `mapa_dados_lgpd.md` v1.1 (seção 7) e refletida na Política de Privacidade seções 7 e 8 — conta/treinos até exclusão/limpeza/desinstalação sem retenção pós-exclusão, sessão de conta até 7 dias sem uso, tentativas até login bem-sucedido, cache até sobrescrita/limpeza, e-mails de suporte até 12 meses após o encerramento; exclusão de conta em cascata vs. limpeza/desinstalação de todos os dados locais documentadas; sem alteração de código; 129 testes seguem passando em 12 suites; próximo executável é S-19 (resposta a incidentes). |
