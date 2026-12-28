@@ -6,7 +6,7 @@
 **Plataforma:** React Native + Expo (SDK 58)\
 **Navegação:** Expo Router 58 (confirmado)\
 **Backend/banco:** sem backend; SQLite local (`expo-sqlite`, arquivo `liftrank.db`)\
-**Autenticação atual:** login local em SQLite (PBKDF2-HMAC-SHA256 com 10 mil iterações + salt por usuário; contas antigas migram no login; sessão mínima em `expo-secure-store`, sem tokens/backend)\
+**Autenticação atual:** login local em SQLite (PBKDF2-HMAC-SHA256 com 10 mil iterações + salt por usuário; contas antigas migram no login; sessão mínima em `expo-secure-store`, sem tokens/backend, com expiração após 7 dias sem uso)\
 **Hospedagem/distribuição:** builds no EAS (AAB para Android); sem backend hospedado; política de privacidade no GitHub Pages\
 **Pagamentos:** assinatura planejada (não implementada)\
 **IA:** integração planejada (não implementada)\
@@ -35,7 +35,7 @@ projeto.
 | Navegação | **Expo Router 58** (Stack, Drawer e TopTabs) | Rotas em `src/app/` |
 | Banco | **SQLite local** via `expo-sqlite` (`liftrank.db`) | Dados no aparelho |
 | Tabelas | `users`, `exercises`, `plan`, `sessions`, `sets`, `cardio` | Schema v5, WAL, FKs |
-| Sessão | **`expo-secure-store`**, chave `liftrank.auth-session.v1` (Android/iOS; fallback mínimo web no `kv-store`) | Registro versionado; sem token remoto |
+| Sessão | **`expo-secure-store`**, chave `liftrank.auth-session.v1` (Android/iOS; fallback mínimo web no `kv-store`) | Registro versionado; sem token remoto; sessão de conta expira após 7 dias sem uso (S-16) |
 | Autenticação | Login local (PBKDF2-HMAC-SHA256 + salt por usuário) | Sem e-mail verificado |
 | Backup do sistema | **Desativado** (`android.allowBackup: false`) | Android não copia o banco para o Google Drive |
 | Backend | **Nenhum** | Sem API, sem nuvem |
@@ -65,7 +65,7 @@ convidado.
 | Consultas SQL parametrizadas | ✅ |
 | Senha com hash + salt (nunca texto puro) | ✅ |
 | Isolamento por usuário (`user_id`) nas consultas locais | ⚠️ só no cliente |
-| Sessão em armazenamento seguro (`expo-secure-store`) | ✅ (S-20), sem expiração/renovação (S-16/S-23) |
+| Sessão em armazenamento seguro (`expo-secure-store`) | ✅ (S-20/S-16), expira após 7 dias sem uso (token/renovação com backend fica para S-23) |
 | Backup do sistema (Android) desativado | ✅ |
 | Verificação de e-mail | ❌ |
 | Exclusão de conta | ✅ (drawer, dupla confirmação, cascata) |
@@ -157,10 +157,10 @@ depende de funcionalidades e tecnologias adotadas.
 
 - **#1 Autenticação segura:** login local funciona e a sessão é persistida no
   `expo-secure-store` (S-20); o login aplica atraso progressivo após 5 falhas
-  seguidas (S-15), mas **não há** verificação de e-mail nem
-  expiração/renovação de sessão. Novas senhas
-  exigem mínimo de 8 caracteres e bloqueio de senhas comuns/óbvias no
-  cadastro e na troca (S-09); contas antigas com senha curta continuam
+  seguidas (S-15) e a sessão de conta expira após 7 dias sem uso (S-16), mas
+  **não há** verificação de e-mail nem renovação por token (não há backend).
+  Novas senhas exigem mínimo de 8 caracteres e bloqueio de senhas comuns/óbvias
+  no cadastro e na troca (S-09); contas antigas com senha curta continuam
   entrando. Sem backend/tokens, a sessão é só o vínculo local validado
   contra `users`.
 - **#2 Controle de acesso:** as consultas filtram por `user_id` no
@@ -185,14 +185,13 @@ depende de funcionalidades e tecnologias adotadas.
 - **#9 Proteção de APIs:** não se aplica — não há API.
 - **#10 Auditoria de dependências:** ✅ feita no S-12 (`022f3c5`):
   `expo-doctor` 20/20, SDK 58 alinhado, pacotes sem uso removidos e **0
-  vulnerabilidades críticas**. Permanecem 36 alertas residuais (19 moderados,
-  17 altos), sendo 15 de produção (2 moderados, 13 altos) na cadeia de
-  build/config do Expo (`@expo/cli`, `@expo/config-plugins`,
-  `xcode`/`plist` etc.) e os demais em ferramentas de teste/lint; o S-14
-  adicionou `expo-sharing`, que entrou na mesma cadeia via
-  `@expo/config-plugins`. As correções sugeridas exigem downgrade
-  quebra-galho (`expo@52`, `jest@30.4.2`, `jest-expo@47`), então o risco
-  residual foi aceito e deve ser monitorado a cada atualização do SDK.
+  vulnerabilidades críticas**. Os patches do SDK 58 foram alinhados no S-16
+  (`15f9e19`) e o `npm audit` atual passou a registrar 24 alertas residuais
+  (20 moderados, 4 altos), sendo 3 de produção (3 moderados, 0 altos) em
+  `expo`/`@expo/fingerprint`/`minimatch` e os demais em ferramentas de
+  teste/lint (`jsdom`/`parse5` etc.). As correções sugeridas para produção
+  ainda exigem downgrade quebra-galho (`expo@52`), então o risco residual
+  foi aceito e deve ser monitorado a cada atualização do SDK.
 
 **Exemplos de isolamento que devem ser testados:**
 
@@ -353,14 +352,15 @@ Cuidados de produto:
   ou conteúdo de treino). Não há log estruturado nem de produção.
 - **#33 Monitoramento:** ❌ não existe.
 - **#34 Resposta a incidentes:** ❌ não documentada.
-- **#36 Testes de segurança:** há 120 testes (`jest`) em 12 suites, `tsc`,
+- **#36 Testes de segurança:** há 129 testes (`jest`) em 12 suites, `tsc`,
   `lint` e `expo export --platform android`, incluindo testes de integração
   com SQLite real para exclusão de conta (S-10) e isolamento entre contas
-  (S-11), testes unitários do helper de exportação (S-14) e do atraso
-  progressivo do login (S-15); **não há** testes de autorização de backend
-  (não há backend). A auditoria de dependências (S-12) deixou
-  `expo-doctor` 20/20 e 0 vulnerabilidades críticas, com 36 alertas
-  residuais aceitos e monitorados.
+  (S-11), testes unitários do helper de exportação (S-14), do atraso
+  progressivo do login (S-15) e da expiração de sessão (S-16); **não há**
+  testes de autorização de backend (não há backend). A auditoria de
+  dependências (S-12) deixou `expo-doctor` 20/20 e 0 vulnerabilidades
+  críticas, com 24 alertas residuais aceitos e monitorados (3 moderados de
+  produção, nenhum alto de produção).
 - **#37 Revisão de código:** há fluxo de branch/merge definido no
   `CONVENTIONS.md`.
 - **#38 Privilégios administrativos:** não há painel/admin nem backend.
@@ -406,10 +406,12 @@ momento de cada incidente.
 - Validação de formulário para experiência do usuário.
 - Dados locais em SQLite (`liftrank.db`), com migrações versionadas
   (`PRAGMA user_version`, hoje v5).
-- Sessão no `expo-secure-store` (S-20): registro mínimo versionado
-  (`{ version, mode, userId? }`), restaurado e validado contra o SQLite na
-  abertura; sem tokens, refresh ou expiração. Na web (sem SecureStore), o
-  mesmo registro mínimo usa o `kv-store`.
+- Sessão no `expo-secure-store` (S-20/S-16): registro mínimo versionado
+  (`{ version, mode, userId?, lastActiveAt? }`), restaurado e validado
+  contra o SQLite na abertura; a sessão de conta expira após 7 dias sem uso
+  (o último uso é renovado ao abrir, voltar ao app e ir para segundo plano)
+  e o modo convidado não expira; sem tokens/refresh remotos. Na web (sem
+  SecureStore), o mesmo registro mínimo usa o `kv-store`.
 - A chave legada `liftrank:auth-session` do `kv-store` é migrada e removida.
 
 **Backend e banco (futuro, se necessário)**
@@ -600,7 +602,10 @@ antes de identificar a arquitetura e fazer cópias de segurança.
   caracteres e bloqueio de senhas comuns/óbvias (S-09, `ff7795e`); o login
   não bloqueia contas antigas com senha curta.
 - [ ] Configurar confirmação de e-mail quando aplicável.
-- [ ] Implementar expiração e renovação de sessão.
+- [x] Implementar expiração e renovação de sessão. → Expiração por inatividade
+  de 7 dias na sessão de conta (S-16, `af90219`), com renovação do último uso
+  ao abrir/voltar ao app; modo convidado não expira. Sem token/refresh porque
+  não há backend.
 - [~] Implementar autorização por usuário no backend/banco. → Sem backend;
   consultas SQLite filtram por `user_id`.
 - [ ] Habilitar e revisar RLS, se usar Supabase.
@@ -615,8 +620,8 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 > senhas exigem mínimo de 8 caracteres e não podem ser comuns/óbvias (S-09).
 > O hash usa PBKDF2-HMAC-SHA256 com 10 mil iterações (S-07) e contas antigas
 > migram no login. O login aplica atraso progressivo após 5 falhas seguidas
-> (S-15). Faltam verificação de e-mail e expiração/renovação de sessão
-> (S-16).
+> (S-15) e a sessão de conta expira após 7 dias sem uso (S-16). Falta
+> verificação de e-mail.
 
 ### Fase 3 --- APIs e integridade
 
@@ -631,9 +636,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [x] Remover segredos do bundle do aplicativo. → Não há chaves/segredos
   no bundle.
 - [x] Auditar dependências. → SDK 58 alinhado, pacotes sem uso removidos e
-  `expo-doctor` 20/20; 0 vulnerabilidades críticas e 36 alertas residuais
-  aceitos/monitorados (S-12, `022f3c5`; S-14 incluiu `expo-sharing` na
-  mesma cadeia do Expo).
+  `expo-doctor` 20/20; 0 vulnerabilidades críticas e 24 alertas residuais
+  aceitos/monitorados (S-12, `022f3c5`; patches do SDK 58 alinhados no S-16,
+  `15f9e19`; 3 moderados de produção, nenhum alto de produção).
 
 > **Hoje:** não há API; o cálculo de XP/nível é local. Não há segredos no
 > bundle.
@@ -703,8 +708,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 ### Fase 8 --- Auditoria e lançamento
 
 - [~] Testar autenticação e alteração de senha. → Testes unitários de
-  login, troca, política de senha (S-03/S-07/S-09) e atraso progressivo
-  (S-15, `a373d50`); falta validação manual no aparelho.
+  login, troca, política de senha (S-03/S-07/S-09), atraso progressivo
+  (S-15, `a373d50`) e expiração de sessão (S-16, `af90219`); falta validação
+  manual no aparelho.
 - [~] Testar isolamento entre usuários. → Testes de integração com SQLite
   real cobrem leitura e escrita entre contas e o usuário padrão (S-11,
   `6df701b`); falta validação manual na interface.
@@ -714,9 +720,10 @@ antes de identificar a arquitetura e fazer cópias de segurança.
   `e81f7de`); falta validação manual do fluxo no aparelho.
 - [ ] Testar backups e restauração.
 - [~] Revisar dependências e configurações. → Dependências auditadas no
-  S-12 (`022f3c5`): `expo-doctor` 20/20, 0 críticas e 36 residuais
-  aceitas/monitoradas (15 de produção, incluindo `expo-sharing` no S-14);
-  falta validar app e build EAS no aparelho após o upgrade do SDK 58.
+  S-12 (`022f3c5`): `expo-doctor` 20/20, 0 críticas; patches do SDK 58
+  alinhados no S-16 (`15f9e19`) e 24 alertas residuais aceitos/monitorados
+  (3 moderados de produção, nenhum alto); falta validar app e build EAS no
+  aparelho após o upgrade do SDK 58.
 - [ ] Revisar documentos jurídicos.
 - [ ] Verificar requisitos de privacidade das lojas.
 - [ ] Realizar revisão técnica de segurança.
@@ -739,10 +746,10 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 
 - [~] Autenticação segura. → Login local com PBKDF2-HMAC-SHA256 + salt
   (S-07), política de senha no cadastro/troca (S-09), atraso progressivo
-  após 5 falhas seguidas (S-15) e sessão mínima persistida no
-  `expo-secure-store` com restauração e rotas protegidas (S-20), sem
-  backend/tokens. Faltam verificação de e-mail e expiração/renovação de
-  sessão (S-16).
+  após 5 falhas seguidas (S-15), expiração da sessão de conta após 7 dias sem
+  uso (S-16) e sessão mínima persistida no `expo-secure-store` com
+  restauração e rotas protegidas (S-20), sem backend/tokens. Falta
+  verificação de e-mail.
 - [~] RLS ou autorização equivalente em todas as tabelas/recursos
   expostos. → Hoje: filtro por `user_id` no SQLite; sem RLS.
 - [x] Testes de isolamento entre usuários. → Testes de integração com SQLite
@@ -791,9 +798,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [ ] Monitoramento ativo.
 - [ ] Plano de incidentes documentado.
 - [x] Dependências auditadas. → S-12 (`022f3c5`): `expo-doctor` 20/20,
-  `expo install --check` limpo, 0 vulnerabilidades críticas e 36 alertas
-  residuais (15 de produção na cadeia de build/config do Expo, incluindo
-  `expo-sharing` no S-14) aceitos e monitorados.
+  `expo install --check` limpo, 0 vulnerabilidades críticas; patches do
+  SDK 58 alinhados no S-16 (`15f9e19`) e 24 alertas residuais (3 moderados
+  de produção, nenhum alto) aceitos e monitorados.
 
 ### Comercial e IA
 
@@ -884,7 +891,7 @@ Backend: nenhum. Nuvem: nenhuma. Autenticação externa: nenhuma.
 | Alta | Reset de senha local não prova posse do e-mail (qualquer um com acesso ao aparelho troca a senha). → **Resolvido no S-03** (`resetPassword` removido; troca exige a senha atual). |
 | Alta | Sem exclusão de conta no app; a Play Store exige esse fluxo. → **Resolvido no S-02** (`deleteUser` + drawer). |
 | Média | Banco SQLite não criptografado em repouso; acesso físico ao aparelho expõe os dados. |
-| Média | Sem verificação de e-mail ou expiração de sessão; o login local tem atraso progressivo após 5 falhas (S-15). |
+| Média | Sem verificação de e-mail; a sessão de conta expira após 7 dias sem uso (S-16) e o login local tem atraso progressivo após 5 falhas (S-15). |
 | Baixa | Sem backup automático de servidor (existe exportação manual); o backup do sistema Android está desativado. |
 | Baixa | Termos de Uso publicados (S-08); restam pendências de processo (mapa LGPD, retenção e resposta a incidentes). |
 
@@ -914,21 +921,27 @@ isolamento de leitura e escrita entre contas coberto por testes de integração
 com SQLite real, incluindo usuário padrão e conta vazia (S-11); auditoria de
 dependências concluída no S-12 (`022f3c5`), com SDK 58 alinhado, pacotes sem
 uso removidos, `expo-doctor` 20/20, 0 vulnerabilidades críticas e 36 alertas
-residuais aceitos e monitorados (15 de produção na cadeia de build/config do
-Expo, incluindo `expo-sharing` no S-14); revisão de logs concluída no S-13,
-com todas as 21 chamadas `console.*` do app restritas a `__DEV__` e sem dados
-sensíveis; exportação de backup revisada no S-14 (`e81f7de`), com aviso via
-`ConfirmDialog`, arquivos `liftrank-backup-AAAA-MM-DD.json` e
-`liftrank-historico-AAAA-MM-DD.csv` no cache privado, política atualizada e
-7 testes do helper; atraso progressivo no login concluído no S-15
-(`a373d50`), com contador em memória/`kv-store`, espera de 5 s a 30 s após
-5 falhas seguidas, contagem regressiva na tela, política atualizada e 6
-testes do helper.
+residuais aceitos e monitorados na época (15 de produção na cadeia de
+build/config do Expo, incluindo `expo-sharing` no S-14); patches do SDK 58
+alinhados no S-16 (`15f9e19`), quando o `npm audit` passou a registrar 24
+alertas residuais (20 moderados, 4 altos), sendo 3 de produção (3 moderados,
+0 altos); revisão de logs concluída no S-13, com todas as 21 chamadas
+`console.*` do app restritas a `__DEV__` e sem dados sensíveis; exportação de
+backup revisada no S-14 (`e81f7de`), com aviso via `ConfirmDialog`, arquivos
+`liftrank-backup-AAAA-MM-DD.json` e `liftrank-historico-AAAA-MM-DD.csv` no
+cache privado, política atualizada e 7 testes do helper; atraso progressivo
+no login concluído no S-15 (`a373d50`), com contador em memória/`kv-store`,
+espera de 5 s a 30 s após 5 falhas seguidas, contagem regressiva na tela,
+política atualizada e 6 testes do helper; expiração de sessão concluída no
+S-16 (`af90219`), com sessão de conta expirando após 7 dias sem uso,
+renovação do último uso ao abrir/voltar ao app, modo convidado sem expiração,
+política atualizada e 9 novos testes.
 
 1. Preencher a Play Console (S-05, bloqueado por acesso), copiando a URL da
    página de exclusão.
-2. Endurecer autenticação local (S-16 expiração de sessão/biometria conforme
-   prioridade).
+2. Seguir para os próximos itens P2 (S-17 mapa de dados LGPD, S-18 retenção e
+   descarte, S-19 incidentes, S-21 coluna legada, S-22 SQLCipher). Biometria/PIN
+   opcional e backend/RLS/pagamentos/IA ficam para depois.
 3. Só então avaliar backend/RLS/pagamentos/IA (S-23 e seguintes).
 
 **6. Testes necessários**
@@ -937,9 +950,9 @@ testes do helper.
   validação manual na interface).
 - Exclusão de conta (S-10) e exportação de dados (helper coberto no S-14;
   falta validação manual no aparelho).
-- Fluxo de login/alteração de senha, política de senha (S-09) e atraso
-  progressivo (helper coberto no S-15, `a373d50`; falta validação manual no
-  aparelho).
+- Fluxo de login/alteração de senha, política de senha (S-09), atraso
+  progressivo (helper coberto no S-15, `a373d50`) e expiração de sessão
+  (coberta no S-16, `af90219`; falta validação manual no aparelho).
 - Regressão funcional (`tsc`, `lint`, `jest`, `expo export --platform
   android`) e validação no aparelho/EAS após o upgrade do SDK 58 (S-12).
 
