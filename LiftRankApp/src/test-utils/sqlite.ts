@@ -75,11 +75,10 @@ export async function countRows(
 
 export async function insertTestUser(db: SQLiteDatabase, name: string, email: string) {
   const result = await db.runAsync(
-    `INSERT INTO users (name, email, password, password_hash, password_salt, password_algo, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO users (name, email, password_hash, password_salt, password_algo, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
     name,
     email,
-    '',
     '',
     '',
     '',

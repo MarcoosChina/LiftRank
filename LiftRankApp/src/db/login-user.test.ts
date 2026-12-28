@@ -25,7 +25,6 @@ interface StoredUser {
   id: number;
   name: string;
   email: string;
-  password: string;
   password_hash: string;
   password_salt: string;
   password_algo: string;
@@ -56,7 +55,6 @@ describe('loginUser', () => {
       id: 1,
       name: 'Ana',
       email: 'ana@example.com',
-      password: '',
       password_hash: legacySha256('senha-antiga', salt),
       password_salt: salt,
       password_algo: LEGACY_PASSWORD_ALGO,
@@ -74,38 +72,11 @@ describe('loginUser', () => {
       number,
     ];
     expect(sql).toContain('password_hash = ?');
-    expect(sql).toContain("password = ''");
+    expect(sql).not.toMatch(/\bpassword\s*=/);
     expect(algo).toBe(PASSWORD_ALGO);
     expect(userId).toBe(1);
     expect(newSalt).not.toBe(salt);
     expect(await verifyPassword('senha-antiga', { hash, salt: newSalt, algo })).toBe(true);
-  });
-
-  it('migra conta legada em texto puro no login', async () => {
-    const { db, runAsync } = makeDb({
-      id: 2,
-      name: 'Bruno',
-      email: 'bruno@example.com',
-      password: 'senha-plana',
-      password_hash: '',
-      password_salt: '',
-      password_algo: '',
-    });
-
-    const result = await loginUser(db, 'bruno@example.com', 'senha-plana');
-
-    expect(result.success).toBe(true);
-    expect(runAsync).toHaveBeenCalledTimes(1);
-    const [, hash, salt, algo, userId] = runAsync.mock.calls[0] as [
-      string,
-      string,
-      string,
-      string,
-      number,
-    ];
-    expect(algo).toBe(PASSWORD_ALGO);
-    expect(userId).toBe(2);
-    expect(await verifyPassword('senha-plana', { hash, salt, algo })).toBe(true);
   });
 
   it('migra pbkdf2-sha256-v3 para o custo atual no login', async () => {
@@ -115,7 +86,6 @@ describe('loginUser', () => {
       id: 5,
       name: 'Elisa',
       email: 'elisa@example.com',
-      password: '',
       password_hash: stored.hash,
       password_salt: stored.salt,
       password_algo: stored.algo,
@@ -145,7 +115,6 @@ describe('loginUser', () => {
       id: 4,
       name: 'Davi',
       email: 'davi@example.com',
-      password: '',
       password_hash: stored.hash,
       password_salt: stored.salt,
       password_algo: stored.algo,
@@ -174,7 +143,6 @@ describe('loginUser', () => {
       id: 3,
       name: 'Carla',
       email: 'carla@example.com',
-      password: '',
       password_hash: stored.hash,
       password_salt: stored.salt,
       password_algo: stored.algo,
@@ -192,7 +160,6 @@ describe('loginUser', () => {
       id: 1,
       name: 'Ana',
       email: 'ana@example.com',
-      password: '',
       password_hash: legacySha256('senha-antiga', salt),
       password_salt: salt,
       password_algo: LEGACY_PASSWORD_ALGO,
@@ -210,7 +177,6 @@ describe('loginUser', () => {
       id: 1,
       name: 'Ana',
       email: 'ana@example.com',
-      password: '',
       password_hash: legacySha256('senha-antiga', salt),
       password_salt: salt,
       password_algo: LEGACY_PASSWORD_ALGO,
@@ -230,7 +196,6 @@ describe('loginUser', () => {
       id: 1,
       name: 'Ana',
       email: 'ana@example.com',
-      password: '',
       password_hash: legacySha256('abc', salt),
       password_salt: salt,
       password_algo: LEGACY_PASSWORD_ALGO,

@@ -15,7 +15,6 @@ jest.mock('expo-crypto', () => {
 });
 
 interface StoredUser {
-  password: string;
   password_hash: string;
   password_salt: string;
   password_algo: string;
@@ -80,7 +79,6 @@ describe('changePassword', () => {
   it('recusa a troca quando a senha atual está errada', async () => {
     const stored = await hashPassword('senha-atual');
     const { db, runAsync } = makeDb({
-      password: '',
       password_hash: stored.hash,
       password_salt: stored.salt,
       password_algo: stored.algo,
@@ -95,7 +93,6 @@ describe('changePassword', () => {
   it('grava o hash da nova senha quando a senha atual confere', async () => {
     const stored = await hashPassword('senha-atual');
     const { db, runAsync } = makeDb({
-      password: '',
       password_hash: stored.hash,
       password_salt: stored.salt,
       password_algo: stored.algo,
@@ -112,28 +109,11 @@ describe('changePassword', () => {
       string,
       number,
     ];
-    expect(sql).toContain('password = \'\'');
+    expect(sql).not.toMatch(/\bpassword\s*=/);
     expect(userId).toBe(7);
     expect(hash).not.toContain('nova-senha');
     expect(await verifyPassword('nova-senha', { hash, salt, algo })).toBe(true);
     expect(await verifyPassword('senha-atual', { hash, salt, algo })).toBe(false);
-  });
-
-  it('aceita conta legada em texto puro e migra para hash', async () => {
-    const { db, runAsync } = makeDb({
-      password: 'senha-antiga',
-      password_hash: '',
-      password_salt: '',
-      password_algo: '',
-    });
-
-    const result = await changePassword(db, 3, 'senha-antiga', 'senha-nova');
-
-    expect(result).toEqual({ success: true });
-    const [sql, hash, salt, algo] = runAsync.mock.calls[0] as [string, string, string, string];
-    expect(sql).toContain('password_hash = ?');
-    expect(await verifyPassword('senha-nova', { hash, salt, algo })).toBe(true);
-    expect(await verifyPassword('senha-antiga', { hash, salt, algo })).toBe(false);
   });
 
   it('converte erro do banco em mensagem de falha', async () => {

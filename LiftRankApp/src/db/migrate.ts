@@ -32,7 +32,7 @@ const SEED_EXERCISES: [string, 'strength' | 'cardio'][] = [
   ['Pular Corda', 'cardio'],
 ];
 
-const DATABASE_VERSION = 5;
+const DATABASE_VERSION = 6;
 
 export async function migrateDbIfNeeded(db: SQLiteDatabase) {
   // `PRAGMA foreign_keys` vale por conexão: sem isso, instalações já na versão
@@ -168,7 +168,7 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
     }
 
     // Migra contas antigas de senha em texto puro para hash + salt.
-    // A coluna legada `password` é mantida (vazia) por compatibilidade.
+    // A coluna legada `password` é removida na v6 (S-21).
     const legacyUsers = await db.getAllAsync<{ id: number; password: string }>(
       "SELECT id, password FROM users WHERE password <> ''",
     );
@@ -190,6 +190,11 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
   if (currentDbVersion < 5) {
     await rebuildPlanAndSessions(db);
     currentDbVersion = 5;
+  }
+
+  if (currentDbVersion < 6) {
+    await removeLegacyPasswordColumn(db);
+    currentDbVersion = 6;
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);
@@ -262,6 +267,69 @@ async function rebuildPlanAndSessions(db: SQLiteDatabase) {
   }
 }
 
+/**
+ * v6: remove a coluna legada `password` de `users`. Ela foi mantida (vazia)
+ * na v4 apenas por compatibilidade; todas as contas reais já usam
+ * `password_hash`/`password_salt`/`password_algo`. Antes de remover,
+ * convertemos qualquer conta que ainda esteja em texto puro. A tabela é
+ * reconstruída preservando ids e dados, e as FKs de `plan`/`sessions` são
+ * desligadas durante a troca.
+ */
+async function removeLegacyPasswordColumn(db: SQLiteDatabase) {
+  const tableInfo = await db.getAllAsync<{ name: string }>('PRAGMA table_info(users)');
+  if (tableInfo.length === 0 || !tableInfo.some((col) => col.name === 'password')) return;
+
+  const legacyUsers = await db.getAllAsync<{ id: number; password: string }>(
+    "SELECT id, password FROM users WHERE password <> '' AND password_hash = ''",
+  );
+  for (const user of legacyUsers) {
+    const { hash, salt, algo } = await hashPassword(user.password);
+    await db.runAsync(
+      `UPDATE users SET password_hash = ?, password_salt = ?, password_algo = ?
+       WHERE id = ?`,
+      hash,
+      salt,
+      algo,
+      user.id,
+    );
+  }
+
+  // `PRAGMA foreign_keys` só tem efeito fora de uma transação.
+  await db.execAsync('PRAGMA foreign_keys = OFF');
+  try {
+    await db.execAsync(`
+      BEGIN;
+
+      CREATE TABLE users_v6 (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        password_hash TEXT NOT NULL DEFAULT '',
+        password_salt TEXT NOT NULL DEFAULT '',
+        password_algo TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL
+      );
+
+      INSERT INTO users_v6 (id, name, email, password_hash, password_salt, password_algo, created_at)
+        SELECT id, name, email, password_hash, password_salt, password_algo, created_at FROM users;
+
+      DROP TABLE users;
+      ALTER TABLE users_v6 RENAME TO users;
+
+      COMMIT;
+    `);
+  } catch (error) {
+    try {
+      await db.execAsync('ROLLBACK');
+    } catch {
+      // SQLite pode já ter desfeito a transação.
+    }
+    throw error;
+  } finally {
+    await db.execAsync('PRAGMA foreign_keys = ON');
+  }
+}
+
 /** Loga o schema real em desenvolvimento para confirmar as constraints únicas. */
 async function logSchemaDiagnostics(db: SQLiteDatabase) {
   if (!__DEV__) return;
@@ -280,5 +348,10 @@ async function logSchemaDiagnostics(db: SQLiteDatabase) {
 
   if (legacyPlan || legacySessions) {
     console.warn('[db] constraints legadas ainda presentes', { legacyPlan, legacySessions });
+  }
+
+  const userColumns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(users)');
+  if (userColumns.some((col) => col.name === 'password')) {
+    console.warn('[db] coluna legada password ainda presente em users');
   }
 }

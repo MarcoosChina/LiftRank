@@ -28,6 +28,7 @@
 - [Etapa 21 — Mapa de dados LGPD formal (S-17)](#etapa-21--mapa-de-dados-lgpd-formal-s-17)
 - [Etapa 22 — Retenção e descarte formalizados (S-18)](#etapa-22--retenção-e-descarte-formalizados-s-18)
 - [Etapa 23 — Procedimento de resposta a incidentes (S-19)](#etapa-23--procedimento-de-resposta-a-incidentes-s-19)
+- [Etapa 24 — Remoção da coluna legada `password` (S-21)](#etapa-24--remoção-da-coluna-legada-password-s-21)
 
 ---
 
@@ -1560,13 +1561,91 @@ comunicação à ANPD quando aplicável, acessível ao mantenedor.
 
 ---
 
+## Etapa 24 — Remoção da coluna legada `password` (S-21)
+
+**Período:** dezembro de 2026
+**Branch:** `feature/remover-coluna-password`
+**Commits:** commit de código, testes e documentação desta branch
+
+### 1. O problema
+
+O schema ainda mantinha a coluna `users.password` desde a v1, mesmo depois
+de a migração v4 converter as senhas para hash + salt e esvaziá-la. A
+coluna não era mais usada por contas novas, mas `registerUser`,
+`loginUser`, `changePassword` e os testes continuavam a referenciá-la, e o
+`repo.ts` ainda aceitava login por comparação em texto puro como fallback.
+
+### 2. A decisão
+
+- **Schema v6 sem reescrever o histórico:** `DATABASE_VERSION` passou de 5
+  para 6 e as etapas v1–v5 continuam intactas; instalações novas executam
+  v1 → v6 e terminam sem a coluna.
+- **Reconstrução segura de `users`:** `removeLegacyPasswordColumn` desliga
+  `PRAGMA foreign_keys` (fora da transação), cria `users_v6` com `id`,
+  `name`, `email UNIQUE COLLATE NOCASE`, `password_hash`, `password_salt`,
+  `password_algo` e `created_at`, copia os dados preservando ids, remove a
+  tabela antiga, renomeia e religa as FKs; em erro, faz rollback. Como
+  `plan` e `sessions` referenciam `users(id)`, os ids e vínculos são
+  mantidos.
+- **Confirmação do pré-requisito:** antes de remover, contas que ainda
+  estivessem com `password <> ''` e sem hash são convertidas para
+  PBKDF2-HMAC-SHA256; contas reais já haviam sido migradas na v4.
+- **Fim do fallback de texto puro:** `verifyUserPassword` passou a validar
+  somente hash/salt/algo; os `SELECT`/`INSERT`/`UPDATE` de
+  `registerUser`, `loginUser` e `changePassword` deixaram de citar
+  `password`.
+- **Diagnóstico em desenvolvimento:** `logSchemaDiagnostics` (restrito a
+  `__DEV__`) passou a avisar se a coluna legada reaparecer em `users`.
+
+### 3. O que foi entregue
+
+- `LiftRankApp/src/db/migrate.ts`: schema v6 e `removeLegacyPasswordColumn`.
+- `LiftRankApp/src/db/repo.ts`: remoção de todas as referências SQL à coluna
+  e do fallback de senha em texto puro.
+- `LiftRankApp/src/test-utils/sqlite.ts`: `insertTestUser` sem a coluna.
+- `LiftRankApp/src/db/login-user.test.ts`, `change-password.test.ts` e
+  `register-user.test.ts`: fixtures e asserts ajustados; casos de conta em
+  texto puro removidos; verificação de que o SQL não usa `password`.
+- `LiftRankApp/src/db/migrate.test.ts` (novo): migração v5 → v6 com SQLite
+  real em memória cobrindo remoção da coluna, preservação de conta/plano/
+  sessão/séries, FKs, login de conta existente e de conta legada, cadastro
+  novo, exclusão em cascata e passo idempotente quando a coluna já não
+  existe.
+- `mapa_dados_lgpd.md` v1.3 (schema v6, inventário, seção 8 e histórico),
+  `backlog_seguranca.md` (S-21 concluído, progresso 20/27 e P2 7/8, próximo
+  executável S-22) e `IDEIAS_seguranca.md` (schema v6, tabela `users`,
+  contagem de testes e resumo).
+
+### 4. Como foi validado
+
+- `npx tsc --noEmit`, `npx expo lint` e `npx jest --ci` → **129/129 testes
+  em 13 suites** (antes 129 em 12; 2 casos de texto puro removidos e 2 de
+  migração adicionados).
+- A migração real foi exercitada com `node:sqlite` em um banco que começa
+  na v6, é rebaixado para v5 com a coluna `password` e uma conta legada em
+  texto puro, e então migra para v6; também cobre banco já sem a coluna.
+- **Pendência manual:** validar no aparelho/Expo Go a atualização sobre um
+  banco v5 existente (login com conta existente e cadastro novo); seguem as
+  pendências manuais anteriores (S-20, S-07, S-08, S-09, S-10, S-11, S-12,
+  S-14, S-15 e S-16).
+
+### 5. Próximos passos
+
+1. S-22: avaliar criptografia do SQLite (SQLCipher) e registrar a decisão.
+2. S-05: Play Console (bloqueado pelo acesso ao Play Console/AAB); validar
+   as pendências manuais no aparelho/Expo Go.
+3. P3 (S-23 a S-27) fica para depois do lançamento, conforme prioridade de
+   produto.
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
-4. **Validação:** tipos, lint e 129 testes (12 suites).
-5. **Próximo passo:** preencher o Play Console (S-05), seguir para os itens P2 (S-21 em diante) e lançar.
+4. **Validação:** tipos, lint e 129 testes (13 suites).
+5. **Próximo passo:** preencher o Play Console (S-05), avaliar o SQLCipher (S-22) e lançar.
 
 ## Glossário rápido
 

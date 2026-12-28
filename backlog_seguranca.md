@@ -19,13 +19,17 @@ status e critério de conclusão.
 > Motivo: depende do seu acesso ao Play Console e do AAB de produção. As
 > respostas estão preparadas no item S-05 abaixo, a política está publicada
 > e a página web de exclusão já está no ar. Enquanto o Console não estiver
-> disponível, o próximo item executável é **S-21 — Remover a coluna
-> legada `password`** (`P2`, `S`), seguido de **S-22 — Avaliar
-> criptografia do SQLite (SQLCipher)**. O S-19 (procedimento de resposta
-> a incidentes) foi concluído em `plano_resposta_incidentes.md` (v1.0),
-> com identificação, contenção, avaliação, comunicação à ANPD/titulares
-> quando aplicável, correção, encerramento e ficha-modelo; o mapa de dados
-> foi atualizado para a v1.2. O S-18 (retenção e descarte) foi concluído:
+> disponível, o próximo item executável é **S-22 — Avaliar criptografia
+> do SQLite (SQLCipher)** (`P2`, `L`). O S-21 (remover a coluna legada
+> `password`) foi concluído: schema v6 reconstrói `users` sem a coluna
+> preservando contas/treinos/FKs, o fallback de texto puro saiu do login e
+> da troca de senha, a migração v5 → v6 é coberta por teste real com SQLite
+> em memória e o `mapa_dados_lgpd.md` passou para a v1.3. O S-19
+> (procedimento de resposta a incidentes) foi concluído em
+> `plano_resposta_incidentes.md` (v1.0), com identificação, contenção,
+> avaliação, comunicação à ANPD/titulares quando aplicável, correção,
+> encerramento e ficha-modelo; o mapa de dados foi atualizado para a v1.2.
+> O S-18 (retenção e descarte) foi concluído:
 > a regra formal está na seção 7 do `mapa_dados_lgpd.md` (v1.1) e na
 > Política de Privacidade (seção 8), com prazos por categoria
 > (conta/treinos até exclusão/limpeza/desinstalação; sessão de conta até
@@ -71,9 +75,9 @@ status e critério de conclusão.
 |---|---|---|
 | P0 | 5 | 6 |
 | P1 | 8 | 8 |
-| P2 | 6 | 8 |
+| P2 | 7 | 8 |
 | P3 | 0 | 5 |
-| **Geral** | **19** | **27** |
+| **Geral** | **20** | **27** |
 
 ## Índice
 
@@ -99,7 +103,7 @@ status e critério de conclusão.
 | **S-18** | Definir retenção e descarte | P2 | S | ✅ feito (`mapa_dados_lgpd.md` v1.1 + política) |
 | **S-19** | Procedimento de resposta a incidentes | P2 | S | ✅ feito (`plano_resposta_incidentes.md`) |
 | **S-20** | Migrar a sessão para `expo-secure-store` | P2 | S | ✅ feito (`135a579`) |
-| **S-21** | Remover a coluna legada `password` | P2 | S | ⏳ |
+| **S-21** | Remover a coluna legada `password` | P2 | S | ✅ feito (schema v6, migração testada) |
 | **S-22** | Avaliar criptografia do SQLite (SQLCipher) | P2 | L | ⏳ |
 | **S-23** | Backend e sincronização (Supabase + RLS) | P3 | L | ⏳ |
 | **S-24** | Pagamentos com validação no servidor | P3 | L | ⏳ |
@@ -762,10 +766,35 @@ status e critério de conclusão.
     aparelho/Expo Go** (fechar/reabrir, reiniciar, logout, troca de conta,
     convidado e splash sem piscar o login).
 
-- [ ] **S-21 · Remover a coluna legada `password`** · `P2` · `S`
+- [x] **S-21 · Remover a coluna legada `password`** · `P2` · `S` · ✅
   - **O que fazer:** migração v6 removendo a coluna, após confirmar que
     não há mais contas no formato antigo.
-  - **Pronto quando:** migração aplicada e testes de login passando.
+  - **O que foi feito:**
+    - `src/db/migrate.ts`: `DATABASE_VERSION` v6 e novo passo
+      `removeLegacyPasswordColumn`, que reconstrói `users` sem `password`
+      preservando ids, nome, e-mail, hash/salt/algo e `created_at`, com FKs
+      desligadas durante a troca e transação com rollback em caso de erro;
+      contas que ainda estivessem em texto puro (sem hash) são convertidas
+      antes de remover a coluna. O diagnóstico `__DEV__` avisa se a coluna
+      legada reaparecer.
+    - `src/db/repo.ts`: `registerUser`, `loginUser` e `changePassword` não
+      citam mais `password`; `verifyUserPassword` usa apenas hash/salt/algo e
+      o fallback de comparação em texto puro foi removido.
+    - Testes: `test-utils/sqlite.ts` sem a coluna; `login-user.test.ts`,
+      `change-password.test.ts` e `register-user.test.ts` ajustados (os casos
+      de conta em texto puro saíram); novo `migrate.test.ts` (2 casos) cobre
+      migração v5 → v6 com SQLite real, preservação de contas/plano/sessões/
+      séries, FKs, login de conta existente e legada, exclusão em cascata,
+      inserção nova e passo idempotente quando a coluna já não existe.
+    - `mapa_dados_lgpd.md` v1.3 (schema v6, inventário, seção 8 e histórico),
+      `IDEIAS_seguranca.md` (schema v6, tabela `users`, contagem de testes) e
+      `HISTORICO.md` (Etapa 24).
+  - **Feito em:** branch `feature/remover-coluna-password`; `mapa_dados_lgpd.md`
+    v1.3.
+  - **Pronto quando:** migração aplicada e testes de login passando. →
+    `npx tsc --noEmit`, `npx expo lint` e `npx jest --ci` → **129/129 testes
+    em 13 suites**; falta validação manual no aparelho/Expo Go (login com
+    conta existente e cadastro novo após atualizar o app sobre um banco v5).
 
 - [ ] **S-22 · Avaliar criptografia do SQLite (SQLCipher)** · `P2` · `L`
   - **Por quê:** o Android já criptografa o armazenamento (FBE) quando o
@@ -857,7 +886,7 @@ enquanto a arquitetura não mudar:
 1. **Fechar o risco de dados na nuvem:** S-01 ✅ → S-04 ✅.
 2. **Fechar os fluxos de conta:** S-02 ✅ → S-03 ✅ → S-06 ✅.
 3. **Preparar a loja:** S-05 (⛔ bloqueado pelo acesso ao Play Console; URL de exclusão já publicada).
-4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 ✅ → S-14 ✅ → S-15 ✅ → S-16 ✅ → S-17 ✅ → S-18 ✅ → S-19 ✅ (P1 completo; próximo executável P2: S-21).
+4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 ✅ → S-14 ✅ → S-15 ✅ → S-16 ✅ → S-17 ✅ → S-18 ✅ → S-19 ✅ → S-21 ✅ (P1 completo; próximo executável P2: S-22).
 5. **Publicar:** S-08 ✅ (Termos publicados e linkados no app; conferir a URL após o push).
 6. **Depois do lançamento:** P2 e P3 conforme prioridade de produto.
 
@@ -906,3 +935,4 @@ Uma tarefa só fecha quando:
 | 28/12/2026 | S-17 concluído (`mapa_dados_lgpd.md`, branch `feature/mapa-dados-lgpd`): mapa de dados LGPD interno aprovado para uso interno, com inventário por categoria (conta, convidado, treino, gamificação, sessão, tentativas de login, exportações e suporte), finalidade, base legal, retenção atual, onde fica, dados sensíveis/menores, terceiros e processo de direitos; sem alteração de código; 129 testes seguem passando em 12 suites; próximo executável é S-18 (retenção e descarte). |
 | 28/12/2026 | S-18 concluído (branch `feature/retencao-descarte`): regra formal de retenção e descarte no `mapa_dados_lgpd.md` v1.1 (seção 7) e refletida na Política de Privacidade seções 7 e 8 — conta/treinos até exclusão/limpeza/desinstalação sem retenção pós-exclusão, sessão de conta até 7 dias sem uso, tentativas até login bem-sucedido, cache até sobrescrita/limpeza, e-mails de suporte até 12 meses após o encerramento; exclusão de conta em cascata vs. limpeza/desinstalação de todos os dados locais documentadas; sem alteração de código; 129 testes seguem passando em 12 suites; próximo executável é S-19 (resposta a incidentes). |
 | 28/12/2026 | S-19 concluído (branch `feature/resposta-incidentes`): procedimento interno de resposta a incidentes em `plano_resposta_incidentes.md` v1.0 (identificação, contenção, avaliação, comunicação à ANPD/titulares quando aplicável, correção, encerramento e ficha-modelo), `mapa_dados_lgpd.md` v1.2 apontando o procedimento; sem alteração de código; 129 testes seguem passando em 12 suites; próximo executável é S-21 (coluna legada `password`). |
+| 28/12/2026 | S-21 concluído (branch `feature/remover-coluna-password`): schema v6 remove a coluna legada `password` reconstruindo `users` com dados/FKs preservados, remove o fallback de texto puro do login/troca de senha, adiciona teste de migração v5 → v6 com SQLite real e atualiza `mapa_dados_lgpd.md` para v1.3; 129 testes passando em 13 suites; próximo executável é S-22 (avaliação do SQLCipher). |

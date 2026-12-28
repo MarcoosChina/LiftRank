@@ -59,8 +59,7 @@ describe('registerUser', () => {
     expect(result).toEqual({ success: true, userId: 42 });
     expect(getFirstAsync).toHaveBeenCalledTimes(1);
     expect(runAsync).toHaveBeenCalledTimes(1);
-    const [sql, name, email, legacyPassword, hash, salt, algo] = runAsync.mock.calls[0] as [
-      string,
+    const [sql, name, email, hash, salt, algo] = runAsync.mock.calls[0] as [
       string,
       string,
       string,
@@ -69,9 +68,9 @@ describe('registerUser', () => {
       string,
     ];
     expect(sql).toContain('INSERT INTO users');
+    expect(sql).not.toMatch(/\bpassword\b/);
     expect(name).toBe('Ana');
     expect(email).toBe('ana@example.com');
-    expect(legacyPassword).toBe('');
     expect(hash).not.toContain('TreinoForte#2026');
     expect(algo).toBe(PASSWORD_ALGO);
     expect(await verifyPassword('TreinoForte#2026', { hash, salt, algo })).toBe(true);

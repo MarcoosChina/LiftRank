@@ -34,7 +34,7 @@ projeto.
 | Aplicativo | React Native 0.88 + React 19.3 + Expo SDK 58 | TypeScript |
 | Navegação | **Expo Router 58** (Stack, Drawer e TopTabs) | Rotas em `src/app/` |
 | Banco | **SQLite local** via `expo-sqlite` (`liftrank.db`) | Dados no aparelho |
-| Tabelas | `users`, `exercises`, `plan`, `sessions`, `sets`, `cardio` | Schema v5, WAL, FKs |
+| Tabelas | `users`, `exercises`, `plan`, `sessions`, `sets`, `cardio` | Schema v6, WAL, FKs |
 | Sessão | **`expo-secure-store`**, chave `liftrank.auth-session.v1` (Android/iOS; fallback mínimo web no `kv-store`) | Registro versionado; sem token remoto; sessão de conta expira após 7 dias sem uso (S-16) |
 | Autenticação | Login local (PBKDF2-HMAC-SHA256 + salt por usuário) | Sem e-mail verificado |
 | Backup do sistema | **Desativado** (`android.allowBackup: false`) | Android não copia o banco para o Google Drive |
@@ -368,7 +368,7 @@ Cuidados de produto:
   (art. 48 da LGPD), comunicação à ANPD (prazo geral de 3 dias úteis da
   Resolução CD/ANPD nº 15/2024, conferindo a regra vigente no caso
   concreto) e aos titulares quando aplicável, com registro da decisão.
-- **#36 Testes de segurança:** há 129 testes (`jest`) em 12 suites, `tsc`,
+- **#36 Testes de segurança:** há 129 testes (`jest`) em 13 suites, `tsc`,
   `lint` e `expo export --platform android`, incluindo testes de integração
   com SQLite real para exclusão de conta (S-10) e isolamento entre contas
   (S-11), testes unitários do helper de exportação (S-14), do atraso
@@ -421,7 +421,7 @@ momento de cada incidente.
 - Interface com Expo Router.
 - Validação de formulário para experiência do usuário.
 - Dados locais em SQLite (`liftrank.db`), com migrações versionadas
-  (`PRAGMA user_version`, hoje v5).
+  (`PRAGMA user_version`, hoje v6).
 - Sessão no `expo-secure-store` (S-20/S-16): registro mínimo versionado
   (`{ version, mode, userId?, lastActiveAt? }`), restaurado e validado
   contra o SQLite na abertura; a sessão de conta expira após 7 dias sem uso
@@ -444,7 +444,7 @@ momento de cada incidente.
 
 | Tabela | Finalidade |
 | --- | --- |
-| `users` | Conta local: nome, e-mail, `password_hash`, `password_salt`, `password_algo`, `created_at`. A coluna legada `password` é mantida vazia. |
+| `users` | Conta local: nome, e-mail, `password_hash`, `password_salt`, `password_algo`, `created_at`. A coluna legada `password` foi removida na v6 (S-21). |
 | `exercises` | Catálogo com seed de 27 exercícios (`strength`/`cardio`). |
 | `plan` | Plano semanal por `user_id`/`weekday`/`exercise_id`. |
 | `sessions` | Sessões de treino por `user_id`/`date`. |
@@ -452,7 +452,7 @@ momento de cada incidente.
 | `cardio` | Cardio: `session_id`, `exercise_id`, `minutes`. |
 
 Índices: `idx_sets_session`, `idx_cardio_session`, `idx_sessions_user`,
-`idx_plan_user`. Schema versionado em `src/db/migrate.ts` (v5).
+`idx_plan_user`. Schema versionado em `src/db/migrate.ts` (v6).
 
 **Futuro (não existem hoje):** `profiles`, `workouts`,
 `workout_exercises`, `weekly_plans`, `plan_exercises`, `user_stats`,
@@ -598,10 +598,10 @@ antes de identificar a arquitetura e fazer cópias de segurança.
   manter sem backend por enquanto (app local/offline); migrar só se houver
   sincronização entre aparelhos (S-23).
 - [ ] Separar desenvolvimento, homologação e produção.
-- [x] Documentar modelo de dados. → Schema v5 em `src/db/migrate.ts`,
+- [x] Documentar modelo de dados. → Schema v6 em `src/db/migrate.ts`,
   seções 0/3.2 e inventário LGPD formal em `mapa_dados_lgpd.md` (S-17).
-- [x] Versionar migrações. → `PRAGMA user_version`, schema v5 em
-  `src/db/migrate.ts`.
+- [x] Versionar migrações. → `PRAGMA user_version`, schema v6 em
+  `src/db/migrate.ts` (v6 remove a coluna legada `password` no S-21).
 - [~] Configurar HTTPS e domínios. → GitHub Pages em HTTPS; não há backend
   nem domínio próprio.
 - [ ] Configurar gestão segura de segredos.
@@ -781,7 +781,7 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [x] Backend e banco identificados. → Sem backend; SQLite local
   (`liftrank.db`).
 - [ ] Ambientes separados. (EAS tem perfis, mas falta separar segredos.)
-- [x] Banco estruturado e documentado. → Schema v5 em `src/db/migrate.ts`.
+- [x] Banco estruturado e documentado. → Schema v6 em `src/db/migrate.ts`.
 
 ### Segurança
 
@@ -917,7 +917,7 @@ A auditoria que este documento recomendava já foi feita. Resumo:
 
 ```text
 App (Expo SDK 58 + React Native 0.88 + Expo Router 58)
-   ├── Dados ───────► SQLite local (liftrank.db, schema v5)
+   ├── Dados ───────► SQLite local (liftrank.db, schema v6)
    ├── Sessão ──────► expo-secure-store
    │                  (chave liftrank.auth-session.v1; fallback mínimo web no kv-store)
    └── Política ────► GitHub Pages (docs/privacidade.html)
@@ -995,12 +995,16 @@ e-mails de suporte por até 12 meses após o encerramento, sem alteração de
 código; resposta a incidentes formalizada no S-19
 (`plano_resposta_incidentes.md`, v1.0), com identificação, contenção,
 avaliação, comunicação à ANPD/titulares quando aplicável, correção,
-encerramento e ficha-modelo, e mapa atualizado para v1.2.
+encerramento e ficha-modelo, e mapa atualizado para v1.2; remoção da coluna
+legada `password` concluída no S-21 (schema v6, `users` reconstruída sem a
+coluna preservando contas, treinos e FKs, fallback de texto puro removido do
+login/troca de senha, migração v5 → v6 coberta em teste real; mapa atualizado
+para v1.3).
 
 1. Preencher a Play Console (S-05, bloqueado por acesso), copiando a URL da
    página de exclusão.
-2. Seguir para os próximos itens P2 (S-21 coluna legada, S-22 SQLCipher).
-   Biometria/PIN opcional e backend/RLS/pagamentos/IA ficam para depois.
+2. Seguir para o próximo item P2 (S-22 SQLCipher). Biometria/PIN opcional e
+   backend/RLS/pagamentos/IA ficam para depois.
 3. Só então avaliar backend/RLS/pagamentos/IA (S-23 e seguintes).
 
 **6. Testes necessários**
