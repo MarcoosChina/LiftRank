@@ -19,12 +19,17 @@ status e critério de conclusão.
 > Motivo: depende do seu acesso ao Play Console e do AAB de produção. As
 > respostas estão preparadas no item S-05 abaixo, a política está publicada
 > e a página web de exclusão já está no ar. Enquanto o Console não estiver
-> disponível, o próximo item executável é **S-17 — Mapa de dados
-> LGPD formal** (`P2`, `M`), seguido de **S-18 — Definir retenção e
-> descarte**. O S-16 (expiração de sessão) foi concluído: a sessão de conta
-> expira após 7 dias sem uso, o último uso é renovado ao abrir/voltar ao app
-> e o modo convidado não expira. O S-15 (atraso progressivo após tentativas
-> de login falhas) também foi concluído: o contador fica em memória/`kv-store`,
+> disponível, o próximo item executável é **S-18 — Definir retenção e
+> descarte** (`P2`, `S`), seguido de **S-19 — Procedimento de resposta a
+> incidentes**. O S-17 (mapa de dados LGPD formal) foi concluído em
+> `mapa_dados_lgpd.md`: inventário por categoria (conta, convidado, treino,
+> gamificação, sessão, tentativas de login, exportações e suporte), onde
+> fica, finalidade, base legal, retenção atual, dados sensíveis/menores,
+> compartilhamento/terceiros e processo de direitos. O S-16 (expiração de
+> sessão) foi concluído: a sessão de conta expira após 7 dias sem uso, o
+> último uso é renovado ao abrir/voltar ao app e o modo convidado não
+> expira. O S-15 (atraso progressivo após tentativas de login falhas)
+> também foi concluído: o contador fica em memória/`kv-store`,
 > zera no login bem-sucedido e aplica esperas de 5 s a 30 s a partir da 5ª
 > falha seguida, com contagem regressiva na tela e sem bloqueio permanente.
 > Os itens P1 foram concluídos: a exportação de backup agora avisa antes de
@@ -56,9 +61,9 @@ status e critério de conclusão.
 |---|---|---|
 | P0 | 5 | 6 |
 | P1 | 8 | 8 |
-| P2 | 3 | 8 |
+| P2 | 4 | 8 |
 | P3 | 0 | 5 |
-| **Geral** | **16** | **27** |
+| **Geral** | **17** | **27** |
 
 ## Índice
 
@@ -80,7 +85,7 @@ status e critério de conclusão.
 | **S-14** | Revisar a exportação de backup | P1 | S | ✅ feito (`e81f7de`) |
 | **S-15** | Atraso progressivo após tentativas falhas | P2 | S | ✅ feito (`a373d50`) |
 | **S-16** | Expiração de sessão ou bloqueio biométrico | P2 | M | ✅ feito (`af90219`; 7 dias sem uso) |
-| **S-17** | Mapa de dados LGPD formal | P2 | M | ⏳ |
+| **S-17** | Mapa de dados LGPD formal | P2 | M | ✅ feito (`mapa_dados_lgpd.md`) |
 | **S-18** | Definir retenção e descarte | P2 | S | ⏳ |
 | **S-19** | Procedimento de resposta a incidentes | P2 | S | ⏳ |
 | **S-20** | Migrar a sessão para `expo-secure-store` | P2 | S | ✅ feito (`135a579`) |
@@ -587,10 +592,39 @@ status e critério de conclusão.
     --platform android` passa. **Falta validar no aparelho/Expo Go** a
     expiração após 7 dias e o retorno ao login — pendência manual.
 
-- [ ] **S-17 · Mapa de dados LGPD formal** · `P2` · `M`
+- [x] **S-17 · Mapa de dados LGPD formal** · `P2` · `M` · ✅
   - **O que fazer:** inventário por categoria (conta, treino,
     gamificação), finalidade, base legal, retenção e onde fica.
-  - **Pronto quando:** documento interno aprovado.
+  - **O que foi feito:** documento interno `mapa_dados_lgpd.md` (fora de
+    `docs/`, que é público), conferido contra o schema v5
+    (`LiftRankApp/src/db/migrate.ts`), o repositório
+    (`LiftRankApp/src/db/repo.ts`), a sessão no SecureStore, o `kv-store` de
+    tentativas de login, a exportação em `Paths.cache` e o canal de suporte:
+    - inventário em 8 categorias (conta, perfil convidado, treino,
+      gamificação derivada em memória, sessão ativa, tentativas de login,
+      exportações JSON/CSV e e-mails de suporte), com dados, onde fica,
+      finalidade, base legal (arts. 7º, V/IX/II, 18 e 37 da LGPD), retenção
+      e descarte atuais;
+    - observações fiéis ao app: coluna legada `password` vazia (remoção
+      S-21), hash/salt fora da exportação, expiração de 7 dias só para
+      conta, backup Android desativado, logs só em `__DEV__`;
+    - minimização (lista do que não é coletado), avaliação de dados
+      sensíveis (art. 11) e menores (art. 14), consentimento (não usado
+      hoje) e cookies/rastreadores (nenhum no app);
+    - compartilhamento e terceiros (GitHub Pages, Google Play, Gmail/Google
+      e Expo/EAS), controles de segurança, lacunas (S-18 retenção, S-19
+      incidentes, S-21 coluna legada, S-22 SQLite) e processo do canal
+      `contato.liftrank@gmail.com` para direitos do titular.
+  - **Decisão registrada:** documento interno aprovado para uso interno pelo
+    mantenedor em 28/12/2026; não é publicado no app/GitHub Pages, não
+    substitui parecer jurídico e deve ser revisado quando mudar categoria de
+    dado, backend, pagamentos, IA, faixa etária ou fornecedor.
+  - **Feito em:** `mapa_dados_lgpd.md` (branch `feature/mapa-dados-lgpd`);
+    sem alteração de código do app.
+  - **Pronto quando:** documento interno aprovado. → mapa versionado,
+    registrado em `backlog_seguranca.md`, `IDEIAS_seguranca.md` e
+    `HISTORICO.md`; `tsc`, lint e **129/129 testes em 12 suites** seguem
+    passando (validação de regressão, sem mudança de comportamento).
 
 - [ ] **S-18 · Definir retenção e descarte** · `P2` · `S`
   - **O que fazer:** prazos por categoria, o que a exclusão de conta
@@ -747,7 +781,7 @@ enquanto a arquitetura não mudar:
 1. **Fechar o risco de dados na nuvem:** S-01 ✅ → S-04 ✅.
 2. **Fechar os fluxos de conta:** S-02 ✅ → S-03 ✅ → S-06 ✅.
 3. **Preparar a loja:** S-05 (⛔ bloqueado pelo acesso ao Play Console; URL de exclusão já publicada).
-4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 ✅ → S-14 ✅ → S-15 ✅ → S-16 ✅ (P1 completo; próximo executável P2: S-17).
+4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 ✅ → S-14 ✅ → S-15 ✅ → S-16 ✅ → S-17 ✅ (P1 completo; próximo executável P2: S-18).
 5. **Publicar:** S-08 ✅ (Termos publicados e linkados no app; conferir a URL após o push).
 6. **Depois do lançamento:** P2 e P3 conforme prioridade de produto.
 
@@ -793,3 +827,4 @@ Uma tarefa só fecha quando:
 | 22/12/2026 | S-15 concluído (`a373d50`): atraso progressivo no login após 5 falhas seguidas (5 s a 30 s, com teto e sem bloqueio permanente), contador em memória/`kv-store` zerado no sucesso, contagem regressiva e botão desabilitado na tela, política atualizada e 6 testes do helper; 120 testes passando em 12 suites; próximo executável é S-16. |
 | 28/12/2026 | Patches do SDK 58 alinhados (`15f9e19`, `expo install --fix`) para `expo-doctor` 20/20; `npm audit` passou a 24 alertas residuais (20 moderados, 4 altos, 0 críticos), 3 moderados de produção e nenhum alto em produção. |
 | 28/12/2026 | S-16 concluído (`af90219`): sessão de conta expira após 7 dias sem uso (`lastActiveAt` no SecureStore, renovado ao abrir/voltar ao app e ao ir para segundo plano), sessões antigas migram, modo convidado não expira, política atualizada e 9 novos testes; 129 testes passando em 12 suites; próximo executável é S-17. |
+| 28/12/2026 | S-17 concluído (`mapa_dados_lgpd.md`, branch `feature/mapa-dados-lgpd`): mapa de dados LGPD interno aprovado para uso interno, com inventário por categoria (conta, convidado, treino, gamificação, sessão, tentativas de login, exportações e suporte), finalidade, base legal, retenção atual, onde fica, dados sensíveis/menores, terceiros e processo de direitos; sem alteração de código; 129 testes seguem passando em 12 suites; próximo executável é S-18 (retenção e descarte). |
