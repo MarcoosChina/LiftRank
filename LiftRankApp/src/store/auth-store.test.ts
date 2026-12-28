@@ -4,9 +4,13 @@ import { AsyncStorage } from 'expo-sqlite/kv-store';
 import { getUserById, type User } from '../db/repo';
 import {
   AUTH_STORAGE_KEY,
+  checkAuthSessionExpiry,
+  isAccountSessionExpired,
   LEGACY_AUTH_STORAGE_KEY,
   parseStoredSession,
   restoreAuthSession,
+  SESSION_IDLE_TIMEOUT_MS,
+  touchAuthSession,
   useAuthStore,
 } from './auth-store';
 
@@ -45,16 +49,25 @@ const setItemSync = AsyncStorage.setItemSync as jest.Mock;
 const removeItemSync = AsyncStorage.removeItemSync as jest.Mock;
 const mockedGetUserById = getUserById as jest.Mock;
 
-function accountRecord(userId = accountUser.id) {
-  return JSON.stringify({ version: 1, mode: 'account', userId });
+const NOW = 1_700_000_000_000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function accountRecord(userId = accountUser.id, lastActiveAt: number | null = NOW) {
+  return JSON.stringify(
+    lastActiveAt === null
+      ? { version: 1, mode: 'account', userId }
+      : { version: 1, mode: 'account', userId, lastActiveAt },
+  );
 }
 
 describe('auth session', () => {
   let warnSpy: jest.SpyInstance;
+  let nowSpy: jest.SpyInstance;
 
   beforeEach(() => {
     jest.clearAllMocks();
     secureStore.clear();
+    nowSpy = jest.spyOn(Date, 'now').mockReturnValue(NOW);
 
     getItemAsync.mockImplementation(async (key: string) => secureStore.get(key) ?? null);
     mockedGetUserById.mockReset();
@@ -81,9 +94,10 @@ describe('auth session', () => {
 
   afterEach(() => {
     warnSpy.mockRestore();
+    nowSpy.mockRestore();
   });
 
-  it('persiste apenas o id da conta no SecureStore, sem nome, e-mail ou senha', async () => {
+  it('persiste apenas o id e o último uso da conta no SecureStore, sem nome, e-mail ou senha', async () => {
     await useAuthStore.getState().signIn(accountUser);
 
     expect(useAuthStore.getState()).toMatchObject({
@@ -93,7 +107,7 @@ describe('auth session', () => {
       userEmail: 'ana@example.com',
     });
     const stored = secureStore.get(AUTH_STORAGE_KEY);
-    expect(stored).toBe(JSON.stringify({ version: 1, mode: 'account', userId: 2 }));
+    expect(stored).toBe(accountRecord(2));
     expect(stored).not.toContain(accountUser.name);
     expect(stored).not.toContain(accountUser.email);
     expect(stored).not.toContain('senha');
@@ -131,6 +145,54 @@ describe('auth session', () => {
 
     await restoreAuthSession(db);
     expect(getItemAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('renova o último uso ao restaurar uma sessão de conta ainda dentro do prazo', async () => {
+    secureStore.set(AUTH_STORAGE_KEY, accountRecord(2, NOW - 6 * DAY_MS));
+    mockedGetUserById.mockResolvedValue(accountUser);
+
+    await restoreAuthSession(db);
+
+    expect(useAuthStore.getState().status).toBe('authenticated');
+    expect(secureStore.get(AUTH_STORAGE_KEY)).toBe(accountRecord(2));
+  });
+
+  it('encerra a sessão de conta após 7 dias sem uso', async () => {
+    secureStore.set(AUTH_STORAGE_KEY, accountRecord(2, NOW - SESSION_IDLE_TIMEOUT_MS));
+    mockedGetUserById.mockResolvedValue(accountUser);
+
+    await restoreAuthSession(db);
+
+    expect(useAuthStore.getState()).toMatchObject({
+      status: 'unauthenticated',
+      userId: null,
+      userName: null,
+      userEmail: null,
+    });
+    expect(secureStore.has(AUTH_STORAGE_KEY)).toBe(false);
+    expect(deleteItemAsync).toHaveBeenCalledWith(AUTH_STORAGE_KEY);
+    expect(mockedGetUserById).not.toHaveBeenCalled();
+  });
+
+  it('aceita e migra sessão de conta do formato anterior sem lastActiveAt', async () => {
+    secureStore.set(AUTH_STORAGE_KEY, accountRecord(2, null));
+    mockedGetUserById.mockResolvedValue(accountUser);
+
+    await restoreAuthSession(db);
+
+    expect(useAuthStore.getState().status).toBe('authenticated');
+    expect(secureStore.get(AUTH_STORAGE_KEY)).toBe(accountRecord(2));
+  });
+
+  it('não expira o modo convidado', async () => {
+    secureStore.set(AUTH_STORAGE_KEY, JSON.stringify({ version: 1, mode: 'guest' }));
+    nowSpy.mockReturnValue(NOW + 365 * DAY_MS);
+
+    await restoreAuthSession(db);
+
+    expect(useAuthStore.getState().status).toBe('guest');
+    expect(secureStore.has(AUTH_STORAGE_KEY)).toBe(true);
+    expect(mockedGetUserById).not.toHaveBeenCalled();
   });
 
   it('restaura o modo convidado sem validação no banco', async () => {
@@ -309,6 +371,12 @@ describe('auth session', () => {
       version: 1,
       mode: 'account',
       userId: 4,
+      lastActiveAt: NOW,
+    });
+    expect(parseStoredSession(accountRecord(4, null))).toEqual({
+      version: 1,
+      mode: 'account',
+      userId: 4,
     });
     expect(parseStoredSession(JSON.stringify({ version: 1, mode: 'guest' }))).toEqual({
       version: 1,
@@ -316,6 +384,80 @@ describe('auth session', () => {
     });
     expect(parseStoredSession(JSON.stringify({ version: 1, mode: 'account', userId: 0 }))).toBeNull();
     expect(parseStoredSession(JSON.stringify({ version: 1, mode: 'account', userId: 1.5 }))).toBeNull();
+    expect(
+      parseStoredSession(
+        JSON.stringify({ version: 1, mode: 'account', userId: 4, lastActiveAt: 'hoje' }),
+      ),
+    ).toBeNull();
+    expect(
+      parseStoredSession(
+        JSON.stringify({ version: 1, mode: 'account', userId: 4, lastActiveAt: 0 }),
+      ),
+    ).toBeNull();
     expect(parseStoredSession('')).toBeNull();
+  });
+
+  it('calcula a expiração por inatividade com limite de 7 dias', () => {
+    expect(SESSION_IDLE_TIMEOUT_MS).toBe(7 * DAY_MS);
+    expect(isAccountSessionExpired(undefined, NOW)).toBe(false);
+    expect(isAccountSessionExpired(NOW - 6 * DAY_MS, NOW)).toBe(false);
+    expect(isAccountSessionExpired(NOW - SESSION_IDLE_TIMEOUT_MS, NOW)).toBe(true);
+    expect(isAccountSessionExpired(NOW - SESSION_IDLE_TIMEOUT_MS - 1, NOW)).toBe(true);
+  });
+
+  it('touchAuthSession renova o último uso apenas de conta autenticada', async () => {
+    await useAuthStore.getState().enterGuestMode();
+    await touchAuthSession(NOW + 1_000);
+    expect(secureStore.get(AUTH_STORAGE_KEY)).toBe(
+      JSON.stringify({ version: 1, mode: 'guest' }),
+    );
+
+    await useAuthStore.getState().signIn(accountUser);
+    await touchAuthSession(NOW + 1_000);
+    expect(secureStore.get(AUTH_STORAGE_KEY)).toBe(accountRecord(2, NOW + 1_000));
+  });
+
+  it('checkAuthSessionExpiry encerra a sessão de conta expirada ao voltar ao app', async () => {
+    await useAuthStore.getState().signIn(accountUser);
+    nowSpy.mockReturnValue(NOW + 8 * DAY_MS);
+
+    const expired = await checkAuthSessionExpiry();
+
+    expect(expired).toBe(true);
+    expect(useAuthStore.getState()).toMatchObject({
+      status: 'unauthenticated',
+      userId: null,
+      userName: null,
+      userEmail: null,
+    });
+    expect(secureStore.has(AUTH_STORAGE_KEY)).toBe(false);
+    expect(deleteItemAsync).toHaveBeenCalledWith(AUTH_STORAGE_KEY);
+  });
+
+  it('checkAuthSessionExpiry renova o último uso quando ainda está dentro do prazo', async () => {
+    await useAuthStore.getState().signIn(accountUser);
+    nowSpy.mockReturnValue(NOW + 6 * DAY_MS);
+
+    const expired = await checkAuthSessionExpiry();
+
+    expect(expired).toBe(false);
+    expect(useAuthStore.getState().status).toBe('authenticated');
+    expect(secureStore.get(AUTH_STORAGE_KEY)).toBe(accountRecord(2, NOW + 6 * DAY_MS));
+  });
+
+  it('checkAuthSessionExpiry ignora convidado e sessão sem registro persistido', async () => {
+    await useAuthStore.getState().enterGuestMode();
+    expect(await checkAuthSessionExpiry(NOW + 8 * DAY_MS)).toBe(false);
+    expect(useAuthStore.getState().status).toBe('guest');
+
+    secureStore.clear();
+    useAuthStore.setState({
+      status: 'authenticated',
+      userId: 2,
+      userName: 'Ana',
+      userEmail: 'ana@example.com',
+    });
+    expect(await checkAuthSessionExpiry(NOW + 8 * DAY_MS)).toBe(false);
+    expect(useAuthStore.getState().status).toBe('authenticated');
   });
 });

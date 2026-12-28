@@ -15,7 +15,16 @@ export const LEGACY_AUTH_STORAGE_KEY = 'liftrank:auth-session';
 export type AuthStatus = 'loading' | 'unauthenticated' | 'authenticated' | 'guest';
 export type AuthMode = 'account' | 'guest';
 
-type StoredAccountSession = { version: 1; mode: 'account'; userId: number };
+/** Tempo sem uso que encerra a sessão de conta (7 dias). */
+export const SESSION_IDLE_TIMEOUT_MS = 7 * 24 * 60 * 60 * 1000;
+
+type StoredAccountSession = {
+  version: 1;
+  mode: 'account';
+  userId: number;
+  /** Epoch ms do último uso; ausente em sessões do formato anterior ao S-16. */
+  lastActiveAt?: number;
+};
 type StoredGuestSession = { version: 1; mode: 'guest' };
 type StoredSession = StoredAccountSession | StoredGuestSession;
 
@@ -42,12 +51,38 @@ export function parseStoredSession(raw: string | null): StoredSession | null {
     if (!isRecord(value) || value.version !== 1) return null;
     if (value.mode === 'guest') return { version: 1, mode: 'guest' };
     if (value.mode === 'account' && Number.isInteger(value.userId) && Number(value.userId) > 0) {
-      return { version: 1, mode: 'account', userId: Number(value.userId) };
+      if (
+        value.lastActiveAt !== undefined &&
+        (typeof value.lastActiveAt !== 'number' ||
+          !Number.isFinite(value.lastActiveAt) ||
+          value.lastActiveAt <= 0)
+      ) {
+        return null;
+      }
+      return {
+        version: 1,
+        mode: 'account',
+        userId: Number(value.userId),
+        ...(typeof value.lastActiveAt === 'number' ? { lastActiveAt: value.lastActiveAt } : {}),
+      };
     }
   } catch {
     // Registro corrompido: será descartado pela restauração.
   }
   return null;
+}
+
+/** Sessões sem `lastActiveAt` são do formato anterior e ainda não expiram. */
+export function isAccountSessionExpired(
+  lastActiveAt: number | undefined,
+  now = Date.now(),
+): boolean {
+  if (lastActiveAt === undefined) return false;
+  return now - lastActiveAt >= SESSION_IDLE_TIMEOUT_MS;
+}
+
+function accountSessionRecord(userId: number, now: number): StoredAccountSession {
+  return { version: 1, mode: 'account', userId, lastActiveAt: now };
 }
 
 /** Migra o formato antigo do Zustand persistido no `kv-store`. */
@@ -124,7 +159,7 @@ export const useAuthStore = create<AuthState>()((set) => ({
 
   signIn: async (user) => {
     if (!Number.isInteger(user.id) || user.id <= 0) return;
-    const record: StoredAccountSession = { version: 1, mode: 'account', userId: user.id };
+    const record = accountSessionRecord(user.id, Date.now());
     try {
       await writePersistedSession(JSON.stringify(record));
     } catch (error) {
@@ -198,7 +233,9 @@ async function restoreSession(db: SQLiteDatabase): Promise<void> {
       try {
         const user = await getUserById(db, legacy.userId);
         if (user) {
-          await writePersistedSession(JSON.stringify(legacy));
+          await writePersistedSession(
+            JSON.stringify(accountSessionRecord(user.id, Date.now())),
+          );
           useAuthStore.setState({
             status: 'authenticated',
             userId: user.id,
@@ -225,6 +262,13 @@ async function restoreSession(db: SQLiteDatabase): Promise<void> {
     return;
   }
 
+  if (isAccountSessionExpired(record.lastActiveAt)) {
+    // Ficou 7 dias ou mais sem uso: encerra a sessão e volta para o login.
+    await removePersistedSessionSafely();
+    useAuthStore.setState(unauthenticatedState());
+    return;
+  }
+
   try {
     const user = await getUserById(db, record.userId);
     if (!user) {
@@ -232,6 +276,14 @@ async function restoreSession(db: SQLiteDatabase): Promise<void> {
       await removePersistedSessionSafely();
       useAuthStore.setState(unauthenticatedState());
       return;
+    }
+    // Renova o último uso (e migra sessões antigas sem `lastActiveAt`).
+    try {
+      await writePersistedSession(
+        JSON.stringify(accountSessionRecord(user.id, Date.now())),
+      );
+    } catch (error) {
+      if (__DEV__) console.warn('[auth] falha ao atualizar sessão', error);
     }
     useAuthStore.setState({
       status: 'authenticated',
@@ -243,6 +295,53 @@ async function restoreSession(db: SQLiteDatabase): Promise<void> {
     if (__DEV__) console.warn('[auth] falha ao validar sessão', error);
     useAuthStore.setState(unauthenticatedState());
   }
+}
+
+/**
+ * Renova o instante do último uso da sessão de conta. Chamado quando o app
+ * vai para segundo plano; o modo convidado não expira e não é gravado aqui.
+ */
+export async function touchAuthSession(now = Date.now()): Promise<void> {
+  const { status, userId } = useAuthStore.getState();
+  if (status !== 'authenticated' || !userId) return;
+  try {
+    await writePersistedSession(JSON.stringify(accountSessionRecord(userId, now)));
+  } catch (error) {
+    if (__DEV__) console.warn('[auth] falha ao atualizar atividade da sessão', error);
+  }
+}
+
+/**
+ * Verifica a sessão de conta ao voltar ao primeiro plano. Se ficou 7 dias ou
+ * mais sem uso, faz logout local (limpa o SecureStore e volta ao login);
+ * caso contrário, renova o último uso. Devolve `true` se expirou.
+ */
+export async function checkAuthSessionExpiry(now = Date.now()): Promise<boolean> {
+  const { status, userId } = useAuthStore.getState();
+  if (status !== 'authenticated' || !userId) return false;
+
+  let raw: string | null = null;
+  try {
+    raw = await readPersistedSession();
+  } catch (error) {
+    if (__DEV__) console.warn('[auth] falha ao verificar expiração da sessão', error);
+    return false;
+  }
+
+  const record = parseStoredSession(raw);
+  if (!record || record.mode !== 'account' || record.userId !== userId) return false;
+
+  if (!isAccountSessionExpired(record.lastActiveAt, now)) {
+    await touchAuthSession(now);
+    return false;
+  }
+
+  const current = useAuthStore.getState();
+  if (current.status === 'authenticated' && current.userId === userId) {
+    await current.signOut();
+    return true;
+  }
+  return false;
 }
 
 /**

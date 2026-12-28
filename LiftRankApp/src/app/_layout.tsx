@@ -3,7 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { Suspense, useEffect } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, AppState } from 'react-native';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -28,7 +28,12 @@ import { PressStart2P_400Regular } from '@expo-google-fonts/press-start-2p';
 import { ThemedView } from '@/components/themed-view';
 import { Colors, Fonts } from '@/constants/theme';
 import { migrateDbIfNeeded } from '@/db/migrate';
-import { restoreAuthSession, useAuthStore } from '@/store/auth-store';
+import {
+  checkAuthSessionExpiry,
+  restoreAuthSession,
+  touchAuthSession,
+  useAuthStore,
+} from '@/store/auth-store';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -81,6 +86,18 @@ function SessionGate() {
   useEffect(() => {
     void restoreAuthSession(db);
   }, [db]);
+
+  useEffect(() => {
+    if (status !== 'authenticated') return;
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void checkAuthSessionExpiry();
+      } else if (nextState === 'background') {
+        void touchAuthSession();
+      }
+    });
+    return () => subscription.remove();
+  }, [status]);
 
   useEffect(() => {
     if (status !== 'loading') {
