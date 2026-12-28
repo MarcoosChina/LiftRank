@@ -18,7 +18,12 @@ status e critério de conclusão.
 > **S-05 — Preencher "Segurança dos dados" no Play Console** · `P0` · esforço `S` · `⛔ bloqueado`
 > Motivo: depende do seu acesso ao Play Console e do AAB de produção. As
 > respostas estão preparadas no item S-05 abaixo, a política está publicada
-> e a página web de exclusão já está no ar. Enquanto o Console não estiver
+> e a página web de exclusão já está no ar. As três URLs públicas
+> (`privacidade.html`, `termos.html` e `excluir-conta.html`) foram
+> conferidas em 28/12/2026 e respondem HTTP 200, com títulos e links
+> internos corretos; o checklist consolidado do que depende do Console/AAB
+> e das validações manuais no aparelho está em "Checklist de fechamento
+> pré-lançamento". Enquanto o Console não estiver
 > disponível, não há item P0–P2 desbloqueado para executar. O S-22
 > (avaliar criptografia do SQLite/SQLCipher) foi concluído: decisão
 > registrada em `decisao_criptografia_sqlite.md` v1.0 de **não adotar o
@@ -229,9 +234,9 @@ status e critério de conclusão.
     passam a orientar também o atendimento no Play Console (S-05).
   - **Feito em:** `6b313ae` (branch `chore/revisar-politica-privacidade`).
   - **Pronto quando:** página publicada no GitHub Pages coerente com o
-    app e com o formulário da Play. → HTML validado; a publicação ocorre
-    pelo GitHub Pages com o merge na `main`, e a URL deve ser conferida
-    após o push.
+    app e com o formulário da Play. → HTML validado; URL pública
+    `https://marcooschina.github.io/LiftRank/privacidade.html` conferida em
+    28/12/2026 (HTTP 200, com links para Termos e exclusão).
 
 - [ ] **S-05 · Preencher "Segurança dos dados" no Play Console** · `P0` · `S` · `⛔`
   - **Por quê:** é obrigatório para publicar e respostas erradas causam
@@ -253,6 +258,10 @@ status e critério de conclusão.
       `https://marcooschina.github.io/LiftRank/privacidade.html`.
     - **Anúncios:** não; **acesso ao app:** o modo convidado funciona sem
       conta, então não há credenciais especiais para o revisor.
+  - **Pré-requisitos externos:** acesso ao Play Console e AAB de produção
+    gerado pelo EAS (`eas.json`, perfil `production`, `buildType:
+    app-bundle`); as URLs e o passo a passo estão no "Checklist de fechamento
+    pré-lançamento".
   - **Pronto quando:** formulário salvo e aprovado no Console.
 
 - [x] **S-06 · Definir o enquadramento da exclusão de conta** · `P0` · `S`/`M` · ✅
@@ -278,9 +287,10 @@ status e critério de conclusão.
   - **URL pública:** `https://marcooschina.github.io/LiftRank/excluir-conta.html`
   - **Feito em:** `9801f0a` (branch `chore/pagina-exclusao-conta`).
   - **Pronto quando:** decisão registrada e, se aplicável, link no ar e
-    preenchido no Console. → Página publicada e linkada na política;
-    falta apenas copiar a URL para o formulário do Play Console junto
-    com o S-05 (bloqueado por acesso ao Console).
+    preenchido no Console. → Página publicada e linkada na política; URL
+    conferida em 28/12/2026 (HTTP 200); falta apenas copiar a URL para o
+    formulário do Play Console junto com o S-05 (bloqueado por acesso ao
+    Console).
 
 ------------------------------------------------------------------------
 
@@ -354,9 +364,11 @@ status e critério de conclusão.
     direitos do consumidor.
   - **Feito em:** `f9c89e7` (branch `feature/termos-de-uso`).
   - **Pronto quando:** página no ar e acessível no app. → HTML validado,
-    `tsc`, lint e 78 testes passam; a publicação ocorre pelo GitHub Pages
-    com o merge na `main`, e a URL/botão devem ser conferidos no aparelho
-    após o push.
+    `tsc`, lint e 78 testes passam; URL pública
+    `https://marcooschina.github.io/LiftRank/termos.html` conferida em
+    28/12/2026 (HTTP 200, com links para a política e para a página de
+    exclusão; pendência de 404 encerrada); falta conferir o botão **TERMOS
+    DE USO** no aparelho/Expo Go (pendência manual).
 
 - [x] **S-09 · Endurecer a política de senha** · `P1` · `S` · ✅
   - **Por quê:** o cadastro aceitava qualquer senha não vazia e a troca
@@ -923,8 +935,81 @@ enquanto a arquitetura não mudar:
 2. **Fechar os fluxos de conta:** S-02 ✅ → S-03 ✅ → S-06 ✅.
 3. **Preparar a loja:** S-05 (⛔ bloqueado pelo acesso ao Play Console; URL de exclusão já publicada).
 4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 ✅ → S-14 ✅ → S-15 ✅ → S-16 ✅ → S-17 ✅ → S-18 ✅ → S-19 ✅ → S-21 ✅ → S-22 ✅ (P1 e P2 completos; S-22 avaliado com decisão de não adotar SQLCipher agora).
-5. **Publicar:** S-08 ✅ (Termos publicados e linkados no app; conferir a URL após o push).
+5. **Publicar:** S-08 ✅ (Termos publicados e linkados no app; URL conferida em 28/12/2026 — HTTP 200).
 6. **Depois do lançamento:** P3 (S-23 a S-27) conforme prioridade de produto; P2 completo.
+
+## Checklist de fechamento pré-lançamento
+
+Revisado em 28/12/2026. Reúne o que ainda depende de fatores externos ao
+repositório (Play Console/AAB e aparelho físico/Expo Go), sem alterar código
+nem arquitetura.
+
+### URLs públicas (conferidas em 28/12/2026)
+
+| Página | URL | Resultado |
+|---|---|---|
+| Política de Privacidade | <https://marcooschina.github.io/LiftRank/privacidade.html> | HTTP 200; título e links para Termos e exclusão corretos |
+| Termos de Uso | <https://marcooschina.github.io/LiftRank/termos.html> | HTTP 200; título e links para Política e exclusão corretos (pendência de 404 do S-08 encerrada) |
+| Exclusão de conta | <https://marcooschina.github.io/LiftRank/excluir-conta.html> | HTTP 200; título e link para a Política corretos |
+
+> Conferir novamente se houver novo push em `docs/` antes de enviar à loja.
+
+### Play Console e AAB (S-05, bloqueado por acesso externo)
+
+- [ ] Ter acesso ao Play Console (app `com.heymar.liftrank`).
+- [ ] Gerar/baixar o AAB de produção pelo EAS (`eas.json`, perfil
+  `production`, `buildType: app-bundle`).
+- [ ] Play Console → **Segurança dos dados**: “nenhum dado coletado” e
+  “nenhum dado compartilhado”; não marcar criptografia em trânsito/práticas
+  de segurança; anúncios = não; acesso = o modo convidado funciona sem conta.
+- [ ] Play Console → **Exclusão de conta**: informar exclusão no app
+  (**menu → Excluir conta**) e a URL
+  `https://marcooschina.github.io/LiftRank/excluir-conta.html`.
+- [ ] Informar a URL da Política de Privacidade
+  (`https://marcooschina.github.io/LiftRank/privacidade.html`) e a dos
+  Termos de Uso (`https://marcooschina.github.io/LiftRank/termos.html`) nos
+  campos aplicáveis.
+- [ ] Revisar a prévia/declarações e salvar/enviar para revisão.
+- [ ] Conferir no app publicado os botões de Política e Termos (os links
+  públicos já respondem 200).
+
+### Validações manuais no aparelho/Expo Go
+
+Fazer em um aparelho Android (ou build EAS) e, quando possível, em um banco
+existente antes de atualizar:
+
+- [ ] **S-20/S-16 (sessão):** login e convidado; fechar/reabrir e reiniciar o
+  aparelho mantendo a sessão; logout limpa o SecureStore e volta ao login;
+  splash não pisca o login; modo convidado não expira; expiração da conta
+  após 7 dias sem uso (lógica coberta em teste; simular no aparelho se
+  possível) e retorno ao login.
+- [ ] **S-10/S-11/S-20 (contas):** entrar com duas contas diferentes e
+  confirmar que plano, histórico e estatísticas não vazam entre elas; excluir
+  uma conta pelo drawer (**Excluir conta** → **Continuar** → **Excluir
+  tudo**), confirmar retorno ao login e preservação da outra conta.
+- [ ] **S-07/S-09 (senha):** login de conta existente e tempo do KDF; recusa
+  de senha curta/óbvia no cadastro e na troca; conta antiga com senha curta
+  continua entrando; troca de senha exige a senha atual.
+- [ ] **S-15 (login):** após 5 falhas seguidas, conferir o atraso progressivo
+  (5 s a 30 s), a contagem regressiva e o botão desabilitado; login correto
+  zera o contador.
+- [ ] **S-14 (exportação):** aviso de confirmação antes de gerar; arquivos
+  `liftrank-backup-AAAA-MM-DD.json` e `liftrank-historico-AAAA-MM-DD.csv` no
+  cache privado; seletor de compartilhamento abre; dados coerentes.
+- [ ] **S-08/Termos e navegação:** botão **TERMOS DE USO** e link da Política
+  abrem as URLs no navegador; sem sessão, rotas protegidas redirecionam para
+  o login; com sessão, login/cadastro redirecionam para o app (correção
+  `0dd919c`).
+- [ ] **S-12/SDK 58:** abrir o app após o upgrade do SDK 58 e, quando houver
+  build EAS, repetir login, treino, histórico e exportação no build.
+- [ ] **S-21 (migração v6):** atualizar o app sobre um banco v5 existente e
+  confirmar login com conta existente, cadastro novo e dados preservados.
+
+### Itens sem pendência manual específica
+
+S-01, S-02, S-03, S-04, S-06, S-13, S-17, S-18, S-19 e S-22: cobertos por
+código/testes/documentação e, quando aplicável, pelas URLs conferidas acima.
+S-23 a S-27 seguem condicionais (P3).
 
 ## Como atualizar este backlog
 
@@ -973,3 +1058,4 @@ Uma tarefa só fecha quando:
 | 28/12/2026 | S-19 concluído (branch `feature/resposta-incidentes`): procedimento interno de resposta a incidentes em `plano_resposta_incidentes.md` v1.0 (identificação, contenção, avaliação, comunicação à ANPD/titulares quando aplicável, correção, encerramento e ficha-modelo), `mapa_dados_lgpd.md` v1.2 apontando o procedimento; sem alteração de código; 129 testes seguem passando em 12 suites; próximo executável é S-21 (coluna legada `password`). |
 | 28/12/2026 | S-21 concluído (branch `feature/remover-coluna-password`): schema v6 remove a coluna legada `password` reconstruindo `users` com dados/FKs preservados, remove o fallback de texto puro do login/troca de senha, adiciona teste de migração v5 → v6 com SQLite real e atualiza `mapa_dados_lgpd.md` para v1.3; 129 testes passando em 13 suites; próximo executável é S-22 (avaliação do SQLCipher). |
 | 28/12/2026 | S-22 concluído (branch `feature/avaliar-sqlcipher`): decisão registrada em `decisao_criptografia_sqlite.md` v1.0 — **não adotar o SQLCipher agora** — com análise de custo/benefício no Expo SDK 58 (build nativo, chave no SecureStore, migração do banco em texto puro, `withExclusiveTransactionAsync`/`kv-store`, indisponibilidade no Expo Go/web), controles compensatórios, risco residual aceito, 6 gatilhos de revisão e roteiro alternativo; `mapa_dados_lgpd.md` v1.4; sem alteração de código do app; 129 testes passando em 13 suites; P2 completo (8/8) e geral 21/27; próximo é S-05 (bloqueado pelo Play Console); P3 condicional. |
+| 28/12/2026 | Pendências pré-lançamento revisadas (branch `docs/fechar-pendencias-pre-lancamento`): URLs de privacidade, Termos e exclusão conferidas em 28/12/2026 (HTTP 200; pendência de 404 de `termos.html` encerrada), notas de S-04/S-06/S-08 atualizadas e checklist consolidado do Play Console/AAB e das validações manuais no aparelho adicionado; sem alteração de código; 129 testes seguindo em 13 suites. |
