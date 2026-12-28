@@ -64,16 +64,21 @@ convidado.
 | Página web de exclusão de conta publicada | ✅ (S-06) |
 | Consultas SQL parametrizadas | ✅ |
 | Senha com hash + salt (nunca texto puro) | ✅ |
-| Isolamento por usuário (`user_id`) nas consultas locais | ⚠️ só no cliente |
+| Isolamento por usuário (`user_id`) nas consultas locais | ✅ local; RLS de servidor é `N/A hoje` (condicional ao S-23) |
 | Sessão em armazenamento seguro (`expo-secure-store`) | ✅ (S-20/S-16), expira após 7 dias sem uso (token/renovação com backend fica para S-23) |
 | Backup do sistema (Android) desativado | ✅ |
-| Verificação de e-mail | ❌ |
+| Verificação de e-mail | `N/A hoje` — login local sem e-mail verificado; condicional ao backend (S-23) |
 | Exclusão de conta | ✅ (drawer, dupla confirmação, cascata) |
 | Rate limiting / bloqueio de tentativas | ✅ (S-15; atraso progressivo no login local, sem backend) |
-| Criptografia do SQLite em repouso | ❌ (S-22: decisão de não adotar SQLCipher agora; ver `decisao_criptografia_sqlite.md`) |
-| Backups automáticos (servidor) | ❌ (há exportação manual) |
+| Criptografia do SQLite em repouso | Decisão S-22: **não adotar o SQLCipher agora** (risco residual aceito e controles compensatórios; ver `decisao_criptografia_sqlite.md`) |
+| Exportação de backup | ✅ manual JSON/CSV; **importação/restauração no app não existe** (decisão registrada no backlog) |
+| Backups automáticos (servidor) | `N/A hoje` — condicional ao S-26 |
 | Termos de Uso | ✅ (S-08) |
-| Pagamentos e IA | ❌ (planejados) |
+| Pagamentos e IA | `N/A hoje` (planejados; condicionais ao S-24 e S-25) |
+
+> `N/A hoje` significa que o item não se aplica ao app atual (local, offline e
+> sem backend); ele só volta a valer se o produto adotar backend,
+> sincronização, pagamentos, IA ou operadores.
 
 ------------------------------------------------------------------------
 
@@ -303,10 +308,15 @@ dados de saúde de menores sem análise jurídica específica.
 **Ainda falta** (recomendado):
 
 - **Meus dados:** tela dedicada para visualizar as informações da conta
-  (hoje os dados podem ser consultados pela exportação).
-- **Gerenciar consentimentos:** quando essa for a base legal.
-- **Contato sobre privacidade:** e-mail, prazo e orientação já estão na
-  política; falta formalizar o processo interno.
+  (hoje os dados podem ser consultados pela exportação); edição de
+  nome/e-mail (V7 do backlog visual) está registrada como opcional no
+  backlog de segurança.
+- **Gerenciar consentimentos:** `N/A hoje` — consentimento não é a base
+  legal usada; entra quando essa for a base legal aplicável.
+- **Contato sobre privacidade:** já formalizado — e-mail
+  `contato.liftrank@gmail.com`, prazo de até 5 dias úteis e processo interno
+  na seção 6 do `mapa_dados_lgpd.md` (S-17), refletido na Política de
+  Privacidade (S-04).
 
 A exclusão não deve apenas ocultar o perfil. Definir o tratamento no
 banco principal, serviços integrados, fornecedores e backups. Documentar
@@ -579,6 +589,12 @@ Cuidados:
 A ordem abaixo é a sequência sugerida. Não iniciar migrações destrutivas
 antes de identificar a arquitetura e fazer cópias de segurança.
 
+> Legenda: `[x]` feito · `[~]` parcial · `[ ]` pendente · `[N/A]` não se
+> aplica hoje (condicional/futuro). Itens `[N/A]` voltam a valer se o produto
+> adotar backend/sincronização, pagamentos, IA ou operadores; os processos
+> acionáveis pré-lançamento estão no `backlog_seguranca.md` (seção
+> "Checklist de fechamento pré-lançamento").
+
 ### Fase 0 --- Descoberta e inventário (concluída em 14/12/2026)
 
 - [x] Identificar backend e banco atuais. → Sem backend; SQLite local
@@ -604,15 +620,23 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [x] Decidir se mantém o backend atual ou migra. → Decisão registrada:
   manter sem backend por enquanto (app local/offline); migrar só se houver
   sincronização entre aparelhos (S-23).
-- [ ] Separar desenvolvimento, homologação e produção.
+- [~] Separar desenvolvimento, homologação e produção. → O EAS já tem perfis
+  `development`, `preview` e `production` (produção = AAB); não há backend
+  nem segredos de servidor para separar. Reavaliar quando houver backend ou
+  publicação na Play Console.
 - [x] Documentar modelo de dados. → Schema v6 em `src/db/migrate.ts`,
   seções 0/3.2 e inventário LGPD formal em `mapa_dados_lgpd.md` (S-17).
 - [x] Versionar migrações. → `PRAGMA user_version`, schema v6 em
   `src/db/migrate.ts` (v6 remove a coluna legada `password` no S-21).
 - [~] Configurar HTTPS e domínios. → GitHub Pages em HTTPS; não há backend
   nem domínio próprio.
-- [ ] Configurar gestão segura de segredos.
-- [ ] Configurar backups iniciais.
+- [N/A] Configurar gestão segura de segredos. → Não há backend nem segredos
+  no bundle do app. A proteção das contas do mantenedor (GitHub, Expo/EAS,
+  Play Console e e-mail: 2FA e acesso mínimo) está registrada como processo
+  pré-lançamento no `backlog_seguranca.md` (#38).
+- [N/A] Configurar backups iniciais. → Não há servidor/infraestrutura para
+  backup; o backup do usuário é a exportação manual JSON/CSV (sem
+  restauração no app), tratada nas Fases 5 e 8 e no backlog.
 
 ### Fase 2 --- Identidade e autorização
 
@@ -620,19 +644,27 @@ antes de identificar a arquitetura e fazer cópias de segurança.
   local revisado (S-03, S-07, S-20); sem backend por decisão de produto.
 - [~] Implementar cadastro, login, recuperação e encerramento de
   sessão. → Cadastro, login, logout, exclusão e restauração de sessão via
-  SecureStore existem; não há recuperação por e-mail (decisão do app local).
+  SecureStore existem; recuperação por e-mail é `N/A hoje` (app local sem
+  backend; condicional ao S-23).
 - [x] Aplicar política de senha no cadastro e na troca. → Mínimo de 8
   caracteres e bloqueio de senhas comuns/óbvias (S-09, `ff7795e`); o login
   não bloqueia contas antigas com senha curta.
-- [ ] Configurar confirmação de e-mail quando aplicável.
+- [N/A] Configurar confirmação de e-mail quando aplicável. → Não há
+  conta/e-mail verificado no app local sem backend; condicional ao S-23
+  (backend/sincronização).
 - [x] Implementar expiração e renovação de sessão. → Expiração por inatividade
   de 7 dias na sessão de conta (S-16, `af90219`), com renovação do último uso
   ao abrir/voltar ao app; modo convidado não expira. Sem token/refresh porque
   não há backend.
 - [~] Implementar autorização por usuário no backend/banco. → Sem backend;
-  consultas SQLite filtram por `user_id`.
-- [ ] Habilitar e revisar RLS, se usar Supabase.
-- [ ] Implementar MFA para administradores.
+  consultas SQLite filtram por `user_id` (escopo local; coberto por testes no
+  S-11).
+- [N/A] Habilitar e revisar RLS, se usar Supabase. → Não há Supabase/backend;
+  condicional ao S-23. Se o backend for adotado, habilitar RLS em todas as
+  tabelas expostas.
+- [N/A] Implementar MFA para administradores. → Não há painel
+  administrativo; condicional ao S-27. A proteção das contas do mantenedor
+  está registrada no backlog (#38).
 - [x] Testar isolamento entre duas contas. → Testes de integração com SQLite
   real cobrem leitura e escrita entre duas contas, o usuário padrão e uma
   conta vazia (S-11, `6df701b`).
@@ -643,19 +675,25 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 > senhas exigem mínimo de 8 caracteres e não podem ser comuns/óbvias (S-09).
 > O hash usa PBKDF2-HMAC-SHA256 com 10 mil iterações (S-07) e contas antigas
 > migram no login. O login aplica atraso progressivo após 5 falhas seguidas
-> (S-15) e a sessão de conta expira após 7 dias sem uso (S-16). Falta
-> verificação de e-mail.
+> (S-15) e a sessão de conta expira após 7 dias sem uso (S-16). Verificação
+> de e-mail e recuperação por e-mail são `N/A hoje` (app local sem backend;
+> condicionais ao S-23).
 
 ### Fase 3 --- APIs e integridade
 
-- [ ] Validar entradas no servidor.
+- [N/A] Validar entradas no servidor. → Não há servidor/API; a validação
+  ocorre nos fluxos locais do app. Condicional ao S-23.
 - [x] Implementar rate limiting. → Login local com atraso progressivo após 5
   falhas seguidas (S-15, `a373d50`), contador em memória/`kv-store` e sem
   bloqueio permanente; não há API/backend para limitar.
-- [ ] Revisar CORS e CSP onde aplicáveis.
-- [ ] Avaliar CSRF conforme o mecanismo de autenticação.
-- [ ] Proteger endpoints e operações privilegiadas.
-- [ ] Mover cálculo de XP e conquistas para o servidor.
+- [N/A] Revisar CORS e CSP onde aplicáveis. → Não há API; as páginas públicas
+  são estáticas no GitHub Pages (HTTPS). Reavaliar se houver backend.
+- [N/A] Avaliar CSRF conforme o mecanismo de autenticação. → Autenticação
+  local sem cookies/sessão web; não há formulário autenticado em servidor.
+- [N/A] Proteger endpoints e operações privilegiadas. → Não há endpoints nem
+  operações privilegiadas de servidor; o cálculo de XP/nível é local.
+- [N/A] Mover cálculo de XP e conquistas para o servidor. → Gamificação
+  local por decisão de produto; condicional ao S-23.
 - [x] Remover segredos do bundle do aplicativo. → Não há chaves/segredos
   no bundle.
 - [x] Auditar dependências. → SDK 58 alinhado, pacotes sem uso removidos e
@@ -663,8 +701,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
   aceitos/monitorados (S-12, `022f3c5`; patches do SDK 58 alinhados no S-16,
   `15f9e19`; 3 moderados de produção, nenhum alto de produção).
 
-> **Hoje:** não há API; o cálculo de XP/nível é local. Não há segredos no
-> bundle.
+> **Hoje:** não há API; o cálculo de XP/nível é local e não há segredos no
+> bundle. Os itens de servidor/API desta fase estão marcados como `[N/A]`
+> hoje e são condicionais ao S-23.
 
 ### Fase 4 --- LGPD e direitos
 
@@ -699,10 +738,10 @@ antes de identificar a arquitetura e fazer cópias de segurança.
   automático do Android desativado; sem backup em nuvem nem cópia no
   desenvolvedor; exportação manual sob controle do titular (mapa seções 4,
   5 e 7); terceiros sem dados de treino/conta listados no mapa.
-- [~] Formalizar contratos e avaliações de operadores. → Hoje não há
-  operador de dados de treino/conta; formalizar quando houver backend,
-  pagamentos ou outro operador (avaliação de transferência internacional
-  no mapa, seção 5.2).
+- [N/A] Formalizar contratos e avaliações de operadores. → `N/A hoje`: não há
+  operador de dados de treino/conta (terceiros listados no mapa não recebem
+  dados do app); formalizar quando houver backend, pagamentos ou outro
+  operador (avaliação de transferência internacional no mapa, seção 5.2).
 
 > **Hoje:** a Política de Privacidade está publicada e revisada (S-04),
 > há exportação manual, exclusão de conta no app, página web de exclusão
@@ -716,7 +755,8 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 
 - [x] Configurar logs sem segredos. → Revisão do S-13: todos os logs do app
   ficam em `__DEV__` e não imprimem dados sensíveis; não há logs de produção.
-- [ ] Configurar monitoramento e alertas.
+- [N/A] Configurar monitoramento e alertas. → Não há servidor/backend a
+  monitorar; logs de produção não existem (S-13). Condicional ao S-26.
 - [x] Criar plano de resposta a incidentes. → `plano_resposta_incidentes.md`
   (S-19): identificação, contenção, avaliação, correção e encerramento,
   com ficha-modelo.
@@ -724,35 +764,51 @@ antes de identificar a arquitetura e fazer cópias de segurança.
   ANPD (art. 48 da LGPD; Resolução CD/ANPD nº 15/2024, prazo geral de 3
   dias úteis a confirmar no caso concreto) e titulares no
   `plano_resposta_incidentes.md` (S-19), seção 5.
-- [ ] Testar restauração de backup.
-- [ ] Definir gestão de vulnerabilidades.
-- [ ] Revisar privilégios administrativos.
-- [ ] Fazer revisão de código.
+- [ ] Testar restauração de backup. → Hoje só há exportação manual JSON/CSV;
+  **não existe import/restauração no app**. Decidir entre implementar o
+  restore ou registrar formalmente que o arquivo é apenas exportação e
+  validar o JSON manualmente (item no checklist do backlog).
+- [ ] Definir gestão de vulnerabilidades. → Definir cadência de `npm audit`,
+  `expo-doctor`, revisão dos alertas residuais (24 em 28/12/2026) e
+  atualização do SDK; registrar no backlog (#39).
+- [ ] Revisar privilégios administrativos. → Não há painel admin no app;
+  revisar contas do mantenedor (GitHub, Expo/EAS, Play Console, e-mail) com
+  2FA e acesso mínimo; registrar no backlog (#38).
+- [ ] Fazer revisão de código. → Definir checklist de revisão antes de
+  releases e se haverá revisão independente; registrar no backlog (#37).
 
 > **Hoje:** não há logs de produção, monitoramento nem backup automático;
 > o plano de incidentes e o processo de comunicação estão documentados
-> (S-19).
+> (S-19). Os processos acionáveis (backup/restauração, vulnerabilidades,
+> privilégios e revisão de código) estão no backlog de segurança.
 
 ### Fase 6 --- Monetização
 
-- [ ] Selecionar provedor de pagamentos.
-- [ ] Definir planos, preços e renovação.
-- [ ] Implementar checkout.
-- [ ] Validar webhooks no servidor.
-- [ ] Implementar idempotência.
-- [ ] Implementar cancelamento e tratamento de falhas.
-- [ ] Preparar informações de cobrança e reembolso.
+> **`N/A hoje`:** não há monetização implementada; a fase inteira é
+> condicional ao S-24 (P3) e só volta a valer quando o modelo comercial for
+> definido.
+
+- [N/A] Selecionar provedor de pagamentos.
+- [N/A] Definir planos, preços e renovação.
+- [N/A] Implementar checkout.
+- [N/A] Validar webhooks no servidor.
+- [N/A] Implementar idempotência.
+- [N/A] Implementar cancelamento e tratamento de falhas.
+- [N/A] Preparar informações de cobrança e reembolso.
 
 ### Fase 7 --- IA
 
-- [ ] Selecionar provedor.
-- [ ] Avaliar termos, retenção e subprocessadores.
-- [ ] Criar camada de backend.
-- [ ] Definir dados permitidos para envio.
-- [ ] Minimizar e, quando possível, desidentificar dados.
-- [ ] Implementar limites e monitoramento de custos.
-- [ ] Documentar o uso de IA para o usuário.
-- [ ] Testar respostas e limitações.
+> **`N/A hoje`:** não há funcionalidade de IA; a fase inteira é condicional ao
+> S-25 (P3) e só volta a valer quando a funcionalidade existir.
+
+- [N/A] Selecionar provedor.
+- [N/A] Avaliar termos, retenção e subprocessadores.
+- [N/A] Criar camada de backend.
+- [N/A] Definir dados permitidos para envio.
+- [N/A] Minimizar e, quando possível, desidentificar dados.
+- [N/A] Implementar limites e monitoramento de custos.
+- [N/A] Documentar o uso de IA para o usuário.
+- [N/A] Testar respostas e limitações.
 
 ### Fase 8 --- Auditoria e lançamento
 
@@ -763,32 +819,50 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [~] Testar isolamento entre usuários. → Testes de integração com SQLite
   real cobrem leitura e escrita entre contas e o usuário padrão (S-11,
   `6df701b`); falta validação manual na interface.
-- [ ] Testar APIs e operações privilegiadas.
+- [N/A] Testar APIs e operações privilegiadas. → Não há API/operações
+  privilegiadas de servidor; condicional ao S-23.
 - [~] Testar exclusão e exportação. → Exclusão em cascata coberta com SQLite
   real (S-10); exportação coberta por testes unitários do helper (S-14,
   `e81f7de`); falta validação manual do fluxo no aparelho.
-- [ ] Testar backups e restauração.
+- [ ] Testar backups e restauração. → Só há exportação manual JSON/CSV;
+  não existe import/restauração no app. Decisão pendente registrada no
+  checklist do backlog; validar o JSON exportado manualmente.
 - [~] Revisar dependências e configurações. → Dependências auditadas no
   S-12 (`022f3c5`): `expo-doctor` 20/20, 0 críticas; patches do SDK 58
   alinhados no S-16 (`15f9e19`) e 24 alertas residuais aceitos/monitorados
   (3 moderados de produção, nenhum alto); falta validar app e build EAS no
   aparelho após o upgrade do SDK 58.
-- [ ] Revisar documentos jurídicos.
-- [ ] Verificar requisitos de privacidade das lojas.
-- [ ] Realizar revisão técnica de segurança.
-- [ ] Registrar riscos residuais e decisões de lançamento.
+- [ ] Revisar documentos jurídicos. → Revisão jurídica de Política, Termos e
+  mapa LGPD recomendada antes do lançamento (os documentos não substituem
+  parecer jurídico); registrada no backlog.
+- [~] Verificar requisitos de privacidade das lojas. → Respostas do Play
+  Console (S-05) preparadas e URLs públicas conferidas em 28/12/2026 (HTTP
+  200); falta preencher o Console, enviar o AAB e conferir faixa
+  etária/classificação de conteúdo (bloqueado por acesso externo).
+- [ ] Realizar revisão técnica de segurança. → Definir checklist/revisão
+  antes do lançamento; registrada no backlog (#37).
+- [ ] Registrar riscos residuais e decisões de lançamento. → Documento
+  consolidado de riscos aceitos e decisões pré-lançamento (inclui S-22,
+  banco sem criptografia própria, backup só de exportação e validações
+  manuais); registrado no backlog.
 
 ------------------------------------------------------------------------
 
 ## 7. Checklist de aprovação antes do lançamento
 
-> Legenda: `[x]` feito · `[~]` parcial · `[ ]` pendente.
+> Legenda: `[x]` feito · `[~]` parcial · `[ ]` pendente · `[N/A]` não se
+> aplica hoje (condicional/futuro). Os processos acionáveis pré-lançamento
+> (backup/restauração, licenças, vulnerabilidades, contas do mantenedor,
+> revisão de código, revisão jurídica e registro de riscos) estão no
+> `backlog_seguranca.md`.
 
 ### Arquitetura
 
 - [x] Backend e banco identificados. → Sem backend; SQLite local
   (`liftrank.db`).
-- [ ] Ambientes separados. (EAS tem perfis, mas falta separar segredos.)
+- [~] Ambientes separados. → O EAS tem perfis `development`, `preview` e
+  `production`; não há backend nem segredos de servidor a separar. Reavaliar
+  quando houver backend ou publicação na Play Console.
 - [x] Banco estruturado e documentado. → Schema v6 em `src/db/migrate.ts`.
 
 ### Segurança
@@ -797,10 +871,14 @@ antes de identificar a arquitetura e fazer cópias de segurança.
   (S-07), política de senha no cadastro/troca (S-09), atraso progressivo
   após 5 falhas seguidas (S-15), expiração da sessão de conta após 7 dias sem
   uso (S-16) e sessão mínima persistida no `expo-secure-store` com
-  restauração e rotas protegidas (S-20), sem backend/tokens. Falta
-  verificação de e-mail.
+  restauração e rotas protegidas (S-20), sem backend/tokens. Verificação de
+  e-mail é `N/A hoje` (condicional ao S-23); falta validação manual no
+  aparelho (checklist do backlog). Não há conta/e-mail verificado porque o
+  app é local.
 - [~] RLS ou autorização equivalente em todas as tabelas/recursos
-  expostos. → Hoje: filtro por `user_id` no SQLite; sem RLS.
+  expostos. → Hoje: filtro por `user_id` no SQLite (autorização local
+  coberta por testes no S-11); sem RLS. RLS de servidor é `N/A hoje`
+  enquanto não houver backend (S-23).
 - [x] Testes de isolamento entre usuários. → Testes de integração com SQLite
   real cobrem leitura e escrita entre contas, usuário padrão e conta vazia
   (S-11, `6df701b`); falta validação manual na interface.
@@ -822,7 +900,9 @@ antes de identificar a arquitetura e fazer cópias de segurança.
   não há API/backend para limitar.
 - [~] HTTPS e validação das APIs. → Não há API; a única URL externa é
   HTTPS (GitHub Pages).
-- [ ] MFA administrativo. (Não há painel administrativo.)
+- [N/A] MFA administrativo. → Não há painel administrativo; condicional ao
+  S-27. A proteção das contas do mantenedor (2FA/acesso mínimo) está no
+  backlog (#38).
 
 ### LGPD
 
@@ -856,10 +936,15 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 
 ### Operação
 
-- [ ] Backups e restauração testados. → Só exportação manual.
+- [ ] Backups e restauração testados. → Hoje só há exportação manual JSON/CSV
+  (`liftrank-backup-AAAA-MM-DD.json` e `liftrank-historico-AAAA-MM-DD.csv`),
+  sem import/restauração no app. Decidir entre implementar o restore ou
+  registrar formalmente que o arquivo é apenas exportação e validar o JSON
+  manualmente (checklist do backlog).
 - [x] Logs protegidos. → S-13: 21 chamadas `console.*` em `src` revisadas,
   todas em `__DEV__` e sem dados sensíveis; não há logs de produção.
-- [ ] Monitoramento ativo.
+- [N/A] Monitoramento ativo. → Não há backend/servidor nem logs de produção;
+  condicional ao S-26.
 - [x] Plano de incidentes documentado. → `plano_resposta_incidentes.md`
   (S-19), com identificação, contenção, avaliação, comunicação à ANPD/
   titulares quando aplicável, correção, encerramento e ficha-modelo.
@@ -870,12 +955,15 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 
 ### Comercial e IA
 
-- [ ] Pagamentos validados no backend. (Não implementado; sem backend.)
-- [ ] Cancelamento funcional.
-- [ ] Fornecedores e operadores avaliados. (Único serviço externo:
-  GitHub Pages.)
-- [ ] IA protegida por backend. (Não implementado.)
-- [ ] Regras de tratamento de dados na IA documentadas.
+- [N/A] Pagamentos validados no backend. → Não implementado; condicional ao
+  S-24 (sem backend hoje).
+- [N/A] Cancelamento funcional. → Condicional ao S-24.
+- [N/A] Fornecedores e operadores avaliados. → `N/A hoje`: o único serviço
+  externo é o GitHub Pages, que não recebe dados de treino/conta; reavaliar
+  quando houver backend, pagamentos, IA ou outro operador.
+- [N/A] IA protegida por backend. → Não implementado; condicional ao S-25.
+- [N/A] Regras de tratamento de dados na IA documentadas. → Condicional ao
+  S-25 (quando a funcionalidade existir).
 
 Marcar um item como concluído exige evidência, configuração implantada e
 teste correspondente. A checklist não é certificação.
