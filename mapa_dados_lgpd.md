@@ -1,6 +1,6 @@
 # Mapa de dados pessoais — LiftRank (LGPD)
 
-**Versão:** 1.0\
+**Versão:** 1.1\
 **Data:** 28/12/2026\
 **Responsável:** mantenedor do LiftRank\
 **Classificação:** documento interno — não é publicado no app nem no GitHub Pages\
@@ -41,7 +41,7 @@ porte atual do aplicativo.
 | **Sessão ativa** | `version`, `mode` (`account` ou `guest`), `userId` (só conta) e `lastActiveAt` (epoch ms do último uso, só conta). Sem nome, e-mail ou senha. | `expo-secure-store`, chave `liftrank.auth-session.v1` (Android/iOS). Na web, sem SecureStore, a mesma chave usa o `kv-store` como fallback. A chave legada `liftrank:auth-session` é migrada e removida. | Manter o login entre aberturas do app, validar a conta local contra o SQLite e encerrar a sessão de conta após 7 dias sem uso. | Execução de contrato (art. 7º, V); legítimo interesse (art. 7º, IX) para segurança (expiração por inatividade). | Até logout, exclusão da conta, expiração (7 dias sem uso para conta), limpeza dos dados do app ou desinstalação. O modo convidado não expira. |
 | **Controle de tentativas de login** | `failures` (falhas seguidas) e `blockedUntil` (epoch ms). Não guarda e-mail, senha nem identifica a conta. | `expo-sqlite/kv-store`, chave `liftrank.login-attempts.v1` (SQLite local do app), com fallback em memória se a leitura/gravação falhar. | Aplicar atraso progressivo após 5 falhas seguidas (5 s, 10 s, 20 s e, a partir da 8ª, 30 s), sem bloqueio permanente. | Legítimo interesse (art. 7º, IX) na segurança e prevenção a abuso no login local. | Zerado em login bem-sucedido; enquanto não houver sucesso, permanece localmente até limpeza dos dados do app ou desinstalação. |
 | **Exportações manuais (JSON/CSV)** | Backup JSON: catálogo de exercícios (não pessoal), plano, sessões, séries, cardio e dados da conta (`id`, nome, e-mail, `created_at` — **sem** hash/salt). CSV: data, exercício, tipo, peso, repetições e duração do cardio. | Cópia temporária no cache privado do app (`Paths.cache`): `liftrank-backup-AAAA-MM-DD.json` e `liftrank-historico-AAAA-MM-DD.csv`. Depois é entregue ao seletor de compartilhamento do Android; o destino escolhido fica fora do controle do LiftRank. | Atender acesso/portabilidade e permitir backup manual a pedido do titular, sempre após aviso e confirmação na tela Stats. | Exercício de direitos do titular (art. 18, II e V) e execução de contrato (art. 7º, V); gerado somente por ação do titular. | Cache: sobrescrito na próxima exportação do mesmo tipo no mesmo dia ou apagado pelo sistema/limpeza de dados/desinstalação. Após salvar/compartilhar, quem decide destino e prazo é o titular; o LiftRank não mantém cópia. |
-| **Suporte e privacidade (e-mail)** | Endereço de e-mail do remetente, conteúdo da mensagem e eventuais anexos enviados pelo titular. O app só preenche assunto/assinatura com a versão do app; nada é enviado automaticamente. | Caixa de entrada `contato.liftrank@gmail.com` (Google/Gmail), fora do aparelho e sob controle do mantenedor. | Responder a contatos de suporte e a solicitações de privacidade/direitos previstos na LGPD. | Procedimentos preliminares/execução de contrato (art. 7º, V) para atendimento solicitado pelo titular; cumprimento de obrigação legal/regulatória (art. 7º, II) para solicitações formais da LGPD. | Mantidas pelo tempo necessário para responder e cumprir obrigações legais; depois são excluídas, salvo dever legal de conservação (Política de Privacidade, seção 8). O prazo objetivo será detalhado no S-18. |
+| **Suporte e privacidade (e-mail)** | Endereço de e-mail do remetente, conteúdo da mensagem e eventuais anexos enviados pelo titular. O app só preenche assunto/assinatura com a versão do app; nada é enviado automaticamente. | Caixa de entrada `contato.liftrank@gmail.com` (Google/Gmail), fora do aparelho e sob controle do mantenedor. | Responder a contatos de suporte e a solicitações de privacidade/direitos previstos na LGPD. | Procedimentos preliminares/execução de contrato (art. 7º, V) para atendimento solicitado pelo titular; cumprimento de obrigação legal/regulatória (art. 7º, II) para solicitações formais da LGPD. | Mantidas durante o atendimento e por até **12 meses após o encerramento da solicitação**; depois são excluídas (inclusive da lixeira), salvo dever legal de conservação (Política de Privacidade, seção 8; regra detalhada na seção 7). |
 
 ### 2.1 Observações do inventário
 
@@ -163,23 +163,44 @@ direitos é exercida diretamente no app:
 4. Responder dentro do prazo legal aplicável ou justificar a prorrogação; se o pedido envolver
    dados sob responsabilidade de terceiro (por exemplo, Google Play), orientar o canal adequado.
 
-## 7. Retenção e descarte (situação atual)
+## 7. Regra de retenção e descarte (S-18)
 
-| Evento | O que acontece |
+Regra formal definida no S-18 e refletida na Política de Privacidade (`docs/privacidade.html`,
+seção 8). Os prazos são contados a partir do evento indicado na tabela.
+
+### 7.1 Prazo por categoria
+
+| Categoria | Prazo de retenção | Descarte |
+|---|---|---|
+| **Conta** (nome, e-mail, hash/salt da senha, `created_at`) | Enquanto a conta existir no aparelho, até a exclusão da conta, limpeza dos dados do app ou desinstalação. | Imediato ao excluir a conta no drawer (cascata) ou limpar/desinstalar; não há retenção posterior nem cópia para recuperação. |
+| **Treinos** (`plan`, `sessions`, `sets`, `cardio`) | Enquanto necessários para exibir e manter o histórico no aparelho; até apagar os registros nas telas, excluir a conta, limpar os dados do app ou desinstalar. | Imediato ao apagar a sessão (com séries/cardio em cascata), a série, o cardio ou o item do plano, ao excluir a conta (cascata) ou limpar/desinstalar; sem cópia remota. |
+| **Gamificação** (XP, nível, sequência) | Não é armazenada; existe apenas em memória enquanto o app calcula os indicadores. | Nada a descartar à parte; acompanha os treinos que a originam. |
+| **Perfil convidado** (modo local, `user_id = 1`) | Enquanto os dados permanecerem no aparelho; o modo convidado não expira. | Apagar séries/sessões/plano nas telas ou limpar os dados do app/desinstalar (remove todas as contas e o modo convidado). |
+| **Sessão ativa** (`liftrank.auth-session.v1`) | Conta: no máximo **7 dias sem uso** (expira antes se houver logout ou exclusão da conta). Convidado: até logout, limpeza dos dados ou desinstalação, pois não expira. | Removida do SecureStore automaticamente na expiração de 7 dias, no logout, na exclusão da conta ou ao limpar/desinstalar. |
+| **Contador de tentativas de login** (`liftrank.login-attempts.v1`) | Até o próximo login bem-sucedido; se nunca houver sucesso, enquanto os dados do app existirem no aparelho. | Zerado no login bem-sucedido; removido ao limpar os dados do app ou desinstalar. |
+| **Exportações manuais** (JSON/CSV no cache) | Cópia temporária no cache privado até ser sobrescrita na próxima exportação do mesmo tipo no mesmo dia, apagada pelo sistema Android por falta de espaço ou removida ao limpar/desinstalar. | Sobrescrita automaticamente; fora do cache, o destino escolhido pelo titular fica sob controle dele, que decide prazo e exclusão. O LiftRank não mantém cópia. |
+| **Suporte e privacidade** (mensagens de e-mail) | Até **12 meses após o encerramento do atendimento**, contados da última resposta/conclusão da solicitação. | Excluir da caixa de entrada e da lixeira após o prazo; exceção apenas para dever legal de conservação ou exercício regular de direitos (ex.: defesa em reclamação), registrada no próprio pedido. |
+| **Backups** | Não há retenção em nuvem: o backup automático do Android está desativado e o LiftRank não mantém backup próprio. | Não se aplica; a única cópia externa é a exportação manual feita pelo titular. |
+| **Logs de acesso às páginas públicas** | Conforme as políticas do GitHub (hospedagem do GitHub Pages), fora do controle do LiftRank. | Responsabilidade do GitHub; o app não envia dados de treino/conta a essas páginas. |
+
+### 7.2 O que cada ação de descarte elimina
+
+| Ação | Efeito |
 |---|---|
 | Apagar uma sessão no Histórico | Remove a sessão e, por cascata (`ON DELETE CASCADE`), seus `sets` e `cardio`. |
 | Apagar série, cardio ou exercício do plano | Remove apenas o registro correspondente. |
-| Sair da conta (logout) | Remove a sessão local do SecureStore (e a chave legada); os dados de treino e a conta permanecem. |
+| Sair da conta (logout) | Remove a sessão local do SecureStore (e a chave legada); os dados de treino, a conta e o contador de tentativas permanecem. |
 | 7 dias sem uso (conta) | A sessão expira e volta ao login; os dados locais permanecem até exclusão/limpeza. |
 | Login bem-sucedido | Zera o contador local de tentativas (`liftrank.login-attempts.v1`). |
-| Excluir conta no drawer | Remove a conta (`users`) e, em cascata, `plan`, `sessions`, `sets` e `cardio`; limpa a sessão; preserva o catálogo `exercises` e outras contas. Coberto por teste com SQLite real (S-10). |
-| Limpar dados do app ou desinstalar | Remove todos os dados locais do LiftRank naquele aparelho (contas, treinos, sessões, contador de tentativas e cache). Como não há backup em nuvem, é definitivo. |
-| Exportações JSON/CSV | Cópia no cache é sobrescrita/apagada pelo sistema; depois de salva ou compartilhada, fica fora do controle do LiftRank e o titular decide quando apagar. |
-| Mensagens de e-mail | Mantidas pelo tempo necessário para responder e cumprir obrigações legais; depois excluídas, salvo dever legal de conservação. |
+| Excluir conta no drawer | Remove a conta (`users`) e, em cascata, `plan`, `sessions`, `sets` e `cardio`; limpa a sessão; **não** altera o contador de tentativas; preserva o catálogo `exercises`, outras contas e arquivos já exportados/copiados fora do app. Coberto por teste com SQLite real (S-10). |
+| Limpar os dados do app (Configurações do Android) | Remove **todos** os dados locais do app naquele aparelho: todas as contas, todos os treinos, sessões, contador de tentativas, sessão e cache de exportação. Não afeta arquivos já salvos/compartilhados fora do app nem e-mails enviados. Irreversível. |
+| Desinstalar o aplicativo | No Android, remove os dados locais do app (banco, SecureStore, `kv-store` e cache), como em "limpar os dados". Não apaga arquivos exportados que estejam em outro local/serviço nem mensagens de e-mail. Sem backup em nuvem, não há restauração. |
+| Mensagens de e-mail após 12 meses | Excluir da caixa de entrada e da lixeira; a cópia enviada pelo titular permanece no provedor de e-mail dele, fora do controle do LiftRank. |
 
-O S-18 transformará esta tabela em regra formal de retenção e descarte (prazos por categoria e
-alinhamento da Política de Privacidade). O que está descrito aqui é o comportamento já implementado
-e verificado no código.
+**Sem retenção pós-exclusão no LiftRank:** depois de excluir a conta, limpar os dados do app ou
+desinstalar, o LiftRank não mantém cópia dos dados locais para recuperação. As únicas retenções
+fora do app são os e-mails do canal de suporte (até 12 meses após o encerramento, salvo dever
+legal) e eventuais registros de terceiros nas páginas públicas (política do GitHub).
 
 ## 8. Controles de segurança, incidentes e lacunas conhecidas
 
@@ -190,8 +211,9 @@ e verificado no código.
   (S-13); aviso antes de exportar e nomes claros de arquivo (S-14); backup Android desativado.
 - **Lacunas e riscos monitorados:** banco SQLite sem criptografia própria (avaliação no S-22);
   aparelho comprometido/desbloqueado dá acesso aos dados locais; não há verificação de e-mail nem
-  edição de nome/e-mail no app (V7); resposta a incidentes ainda não está formalizada (S-19);
-  retenção detalhada e política ainda serão refinadas no S-18.
+  edição de nome/e-mail no app (V7); retenção e descarte formalizados no S-18 (seção 7 e Política
+  de Privacidade); resposta a incidentes ainda não está formalizada (S-19); coluna legada
+  `password` vazia a remover no S-21.
 - **Incidentes:** como não há backend nem coleta centralizada, um incidente de dados pessoais
   relevantes dependeria de acesso indevido ao aparelho do titular ou ao canal de e-mail. O
   procedimento de identificação, contenção, avaliação, correção e comunicação à ANPD/titular
@@ -200,9 +222,10 @@ e verificado no código.
 ## 9. Referências e histórico de revisões
 
 - Lei nº 13.709/2018 (LGPD), em especial arts. 7º, 11, 14, 18, 37 e 48.
-- `docs/privacidade.html` (S-04), `docs/termos.html` (S-08) e `docs/excluir-conta.html` (S-06).
-- `backlog_seguranca.md` (S-17), `IDEIAS_seguranca.md` (seções 2.2, 3.2 e Fase 4) e
-  `HISTORICO.md` (Etapa 21).
+- `docs/privacidade.html` (S-04, atualizada no S-16 e no S-18), `docs/termos.html` (S-08) e
+  `docs/excluir-conta.html` (S-06).
+- `backlog_seguranca.md` (S-17/S-18), `IDEIAS_seguranca.md` (seções 2.2, 3.2 e Fase 4) e
+  `HISTORICO.md` (Etapas 21 e 22).
 - Código de referência: `LiftRankApp/src/db/migrate.ts`, `LiftRankApp/src/db/repo.ts`,
   `LiftRankApp/src/store/auth-store.ts`, `LiftRankApp/src/utils/login-throttle.ts`,
   `LiftRankApp/src/utils/export-files.ts`, `LiftRankApp/src/utils/app-links.ts`,
@@ -211,6 +234,7 @@ e verificado no código.
 | Versão | Data | Alteração | Aprovação |
 |---|---|---|---|
 | 1.0 | 28/12/2026 | Versão inicial (S-17): inventário por categoria, finalidades, bases legais, retenção atual, onde fica, compartilhamento, direitos e lacunas (S-18/S-19/S-21/S-22). | Mantenedor (uso interno) |
+| 1.1 | 28/12/2026 | Regra formal de retenção e descarte (S-18): prazos por categoria (conta/treinos até exclusão/limpeza/desinstalação; sessão de conta até 7 dias sem uso; tentativas até login bem-sucedido; cache até sobrescrita/limpeza; e-mails até 12 meses após o encerramento, salvo dever legal), efeitos de exclusão/limpeza/desinstalação e Política de Privacidade (seção 8) alinhada. | Mantenedor (uso interno) |
 
 **Revisar este mapa** sempre que houver nova categoria de dado, backend/sincronização, pagamentos,
 IA, dados de saúde/antropométricos, mudança de faixa etária, novo fornecedor/operador ou antes de

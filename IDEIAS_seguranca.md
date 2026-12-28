@@ -242,9 +242,12 @@ depende de funcionalidades e tecnologias adotadas.
   exclusão de sessões de treino, logout e página web de exclusão (S-06).
   Cascata, isolamento e limpeza de sessão cobertos por teste com SQLite
   real (S-10, `8b15b32`).
-- **#19 Retenção:** ⚠️ parcialmente definida na política (S-04) por
-  categoria e descrita no `mapa_dados_lgpd.md` (S-17, seção 7); falta
-  formalizar o descarte como regra/processo interno com prazos (S-18).
+- **#19 Retenção:** ✅ formalizada no `mapa_dados_lgpd.md` v1.1, seção 7
+  (S-18) e refletida na Política de Privacidade, seção 8: conta/treinos até
+  exclusão/limpeza/desinstalação sem retenção pós-exclusão; sessão de conta
+  até 7 dias sem uso; tentativas de login até login bem-sucedido; cache de
+  exportação até sobrescrita/limpeza; e-mails de suporte até 12 meses após
+  o encerramento, salvo dever legal.
 - **#20 Contratos com operadores:** hoje não há operador de dados de
   treino/conta; o `mapa_dados_lgpd.md` (S-17, seção 5) lista os terceiros
   envolvidos sem dados do app (GitHub Pages, Google Play, Gmail/Google e
@@ -660,8 +663,11 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [x] Avaliar dados sensíveis e dados de menores. → Seção 4 do
   `mapa_dados_lgpd.md` (S-17): sem dados clínicos/antropométricos hoje;
   avaliar arts. 11 e 14 antes de novas categorias ou de público adolescente.
-- [ ] Definir retenção e descarte. → Comportamento atual descrito na seção 7
-  do `mapa_dados_lgpd.md`; regra formal com prazos e política no S-18.
+- [x] Definir retenção e descarte. → `mapa_dados_lgpd.md` v1.1, seção 7
+  (S-18) e `docs/privacidade.html`, seção 8: prazos por categoria, efeito
+  da exclusão de conta (cascata) e da limpeza/desinstalação (todos os dados
+  locais) e prazo de 12 meses para e-mails de suporte após o encerramento,
+  salvo dever legal.
 - [x] Preparar Política de Privacidade. → Publicada e revisada em
   16/12/2026 (S-04, `6b313ae`).
 - [x] Preparar Termos de Uso. → `docs/termos.html` publicado e linkado na tela Sobre e na política (S-08, `f9c89e7`).
@@ -675,14 +681,20 @@ antes de identificar a arquitetura e fazer cópias de segurança.
   (S-14, `e81f7de`).
 - [x] Implementar solicitação de exclusão. → Exclusão de conta no drawer
   (S-02) e página web de exclusão (S-06).
-- [ ] Definir tratamento de dados em backups e fornecedores.
-- [ ] Formalizar contratos e avaliações de operadores.
+- [x] Definir tratamento de dados em backups e fornecedores. → Backup
+  automático do Android desativado; sem backup em nuvem nem cópia no
+  desenvolvedor; exportação manual sob controle do titular (mapa seções 4,
+  5 e 7); terceiros sem dados de treino/conta listados no mapa.
+- [~] Formalizar contratos e avaliações de operadores. → Hoje não há
+  operador de dados de treino/conta; formalizar quando houver backend,
+  pagamentos ou outro operador (avaliação de transferência internacional
+  no mapa, seção 5.2).
 
 > **Hoje:** a Política de Privacidade está publicada e revisada (S-04),
 > há exportação manual, exclusão de conta no app, página web de exclusão
-> (S-06), Termos de Uso publicados (S-08), canal com prazo/processo e mapa
-> de dados aprovado (S-17, `mapa_dados_lgpd.md`); faltam formalizar a
-> retenção/descarte (S-18) e a resposta a incidentes (S-19).
+> (S-06), Termos de Uso publicados (S-08), canal com prazo/processo, mapa
+> de dados e retenção/descarte formalizados (`mapa_dados_lgpd.md` v1.1,
+> S-17/S-18); resta formalizar a resposta a incidentes (S-19).
 
 ### Fase 5 --- Operação segura
 
@@ -803,10 +815,10 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [x] Página web de exclusão de conta publicada. →
   <https://marcooschina.github.io/LiftRank/excluir-conta.html> (S-06,
   `9801f0a`), linkada na política.
-- [~] Retenção definida. → A política (S-04) descreve retenção por
-  categoria e a seção 7 do `mapa_dados_lgpd.md` (S-17) registra o
-  comportamento atual; falta formalizar prazos/descarte como regra interna
-  (S-18).
+- [x] Retenção definida. → Seção 8 da Política de Privacidade e seção 7 do
+  `mapa_dados_lgpd.md` v1.1 (S-18): prazos por categoria, sem retenção
+  pós-exclusão no LiftRank e e-mails de suporte por até 12 meses após o
+  encerramento, salvo dever legal.
 - [x] Canal de atendimento aos titulares. → E-mail
   `contato.liftrank@gmail.com`, com prazo de 5 dias úteis, prazos legais
   LGPD descritos na política (S-04) e processo interno na seção 6 do
@@ -915,7 +927,7 @@ Backend: nenhum. Nuvem: nenhuma. Autenticação externa: nenhuma.
 | Média | Banco SQLite não criptografado em repouso; acesso físico ao aparelho expõe os dados. |
 | Média | Sem verificação de e-mail; a sessão de conta expira após 7 dias sem uso (S-16) e o login local tem atraso progressivo após 5 falhas (S-15). |
 | Baixa | Sem backup automático de servidor (existe exportação manual); o backup do sistema Android está desativado. |
-| Baixa | Termos de Uso publicados (S-08); restam pendências de processo (retenção/descarte no S-18 e resposta a incidentes no S-19). |
+| Baixa | Termos de Uso publicados (S-08); retenção/descarte formalizados no S-18; resta a resposta a incidentes (S-19). |
 
 **4. Decisão sobre backend**
 
@@ -960,13 +972,17 @@ renovação do último uso ao abrir/voltar ao app, modo convidado sem expiraçã
 política atualizada e 9 novos testes; mapa de dados LGPD concluído no S-17
 (`mapa_dados_lgpd.md`), aprovado para uso interno, com inventário por
 categoria, finalidade, base legal, retenção atual, terceiros e processo de
-direitos, sem alteração de código.
+direitos, sem alteração de código; retenção e descarte formalizados no S-18
+(`mapa_dados_lgpd.md` v1.1, seção 7, e Política de Privacidade, seções 7 e
+8), com prazos por categoria, efeitos da exclusão/limpeza/desinstalação e
+e-mails de suporte por até 12 meses após o encerramento, sem alteração de
+código.
 
 1. Preencher a Play Console (S-05, bloqueado por acesso), copiando a URL da
    página de exclusão.
-2. Seguir para os próximos itens P2 (S-18 retenção e descarte, S-19
-   incidentes, S-21 coluna legada, S-22 SQLCipher). Biometria/PIN opcional
-   e backend/RLS/pagamentos/IA ficam para depois.
+2. Seguir para os próximos itens P2 (S-19 incidentes, S-21 coluna legada,
+   S-22 SQLCipher). Biometria/PIN opcional e backend/RLS/pagamentos/IA
+   ficam para depois.
 3. Só então avaliar backend/RLS/pagamentos/IA (S-23 e seguintes).
 
 **6. Testes necessários**

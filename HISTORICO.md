@@ -26,6 +26,7 @@
 - [Etapa 19 — Atraso progressivo após tentativas de login falhas (S-15)](#etapa-19--atraso-progressivo-após-tentativas-de-login-falhas-s-15)
 - [Etapa 20 — Expiração de sessão de conta após 7 dias (S-16)](#etapa-20--expiração-de-sessão-de-conta-após-7-dias-s-16)
 - [Etapa 21 — Mapa de dados LGPD formal (S-17)](#etapa-21--mapa-de-dados-lgpd-formal-s-17)
+- [Etapa 22 — Retenção e descarte formalizados (S-18)](#etapa-22--retenção-e-descarte-formalizados-s-18)
 
 ---
 
@@ -1403,13 +1404,92 @@ direitos. O item S-17 pedia "documento interno aprovado".
 
 ---
 
+## Etapa 22 — Retenção e descarte formalizados (S-18)
+
+**Período:** dezembro de 2026
+**Branch:** `feature/retencao-descarte`
+**Commits:** commit de documentação desta branch (sem alteração de código do app)
+
+### 1. O problema
+
+O mapa de dados do S-17 registrava a retenção atual de cada categoria, mas
+faltava uma regra formal com prazos objetivos e efeitos detalhados de cada
+ação de descarte. A Política de Privacidade também dizia apenas que as
+mensagens de e-mail ficavam "pelo tempo necessário para responder",
+sem um prazo concreto. O S-18 pedia prazos por categoria, o que a exclusão
+de conta apaga e o que a desinstalação elimina, refletido na política.
+
+### 2. A decisão
+
+- **Conta e treinos:** ficam no aparelho até o titular excluir a conta,
+  apagar os registros, limpar os dados do app ou desinstalar. A exclusão da
+  conta remove `users` + `plan`, `sessions`, `sets` e `cardio` em cascata e
+  limpa a sessão; preserva o catálogo `exercises`, outras contas, o contador
+  de tentativas e arquivos já exportados. Não há retenção pós-exclusão nem
+  cópia para recuperação.
+- **Limpar dados/desinstalar:** remove todos os dados locais do app naquele
+  aparelho (todas as contas, treinos, sessão, contador de tentativas e
+  cache), sem afetar arquivos salvos fora do app nem e-mails. Backup
+  automático do Android desativado e sem backup em nuvem → irreversível.
+- **Sessão:** conta expira em até 7 dias sem uso (S-16) e também sai no
+  logout/exclusão; convidado não expira e só sai no logout/limpeza.
+- **Tentativas de login:** zerado no login bem-sucedido; sem sucesso, fica
+  no aparelho até limpar os dados ou desinstalar.
+- **Cache de exportação:** cópia temporária sobrescrita na próxima
+  exportação do mesmo tipo no mesmo dia ou apagada pelo sistema/limpeza;
+  depois de salva/compartilhada, fica sob controle do titular.
+- **E-mails de suporte/privacidade:** mantidos durante o atendimento e por
+  até **12 meses após o encerramento da solicitação**; depois, excluídos da
+  caixa de entrada e da lixeira, salvo dever legal de conservação ou
+  exercício regular de direitos.
+- **Política:** seções 7 e 8 de `docs/privacidade.html` atualizadas (data
+  mantida em 28/12/2026), com a exclusão imediata/definitiva e os prazos por
+  categoria. O mapa interno foi para a versão 1.1 (seção 7 com tabelas de
+  prazo e de efeitos de descarte).
+
+### 3. O que foi entregue
+
+- `mapa_dados_lgpd.md` v1.1: seção 7 "Regra de retenção e descarte (S-18)"
+  (7.1 prazo por categoria e 7.2 efeito de cada ação de descarte), seção 8
+  e histórico de revisões atualizados.
+- `docs/privacidade.html`: seção 7 reforçada e seção 8 reescrita com os
+  prazos por categoria (conta/treinos, sessão, contador de tentativas,
+  arquivos exportados e mensagens de e-mail).
+- `backlog_seguranca.md`: S-18 concluído, progresso 18/27 e P2 5/8, próximo
+  executável S-19, roteiro e registro de 28/12 atualizados.
+- `IDEIAS_seguranca.md`: seção 2.2 (#19), Fase 4, checklist LGPD, riscos,
+  resumo e próximos passos atualizados.
+- Este histórico (Etapa 22).
+
+### 4. Como foi validado
+
+- Revisão cruzada da regra com o código já existente: cascata de
+  `deleteUser` (`src/db/repo.ts`), `account-deletion.ts`, limpeza da sessão
+  no SecureStore (`auth-store.ts`), contador em `login-throttle.ts`, cache
+  de exportação em `export-files.ts` e `allowBackup: false` em `app.json`.
+- Sem alteração de código do app: `npx tsc --noEmit`, `npx expo lint` e
+  `npx jest --ci` → 129/129 (12 suites) continuam passando.
+- **Pendência manual:** nenhuma específica do S-18; seguem as pendências
+  manuais anteriores (S-20, S-07, S-08, S-09, S-10, S-11, S-12, S-14, S-15 e
+  S-16).
+
+### 5. Próximos passos
+
+1. S-19: procedimento de resposta a incidentes (identificação, contenção,
+   avaliação, correção e comunicação à ANPD/titular quando aplicável).
+2. S-21 (coluna legada `password`) e S-22 (avaliação do SQLCipher).
+3. S-05: Play Console (bloqueado pelo acesso ao Play Console/AAB); validar
+   as pendências manuais no aparelho/Expo Go.
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
 4. **Validação:** tipos, lint e 129 testes (12 suites).
-5. **Próximo passo:** preencher o Play Console (S-05), seguir para os itens P2 (S-18 em diante) e lançar.
+5. **Próximo passo:** preencher o Play Console (S-05), seguir para os itens P2 (S-19 em diante) e lançar.
 
 ## Glossário rápido
 
