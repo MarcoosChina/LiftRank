@@ -1,10 +1,10 @@
 # Mapa de dados pessoais — LiftRank (LGPD)
 
-**Versão:** 1.1\
+**Versão:** 1.2\
 **Data:** 28/12/2026\
 **Responsável:** mantenedor do LiftRank\
 **Classificação:** documento interno — não é publicado no app nem no GitHub Pages\
-**Status:** aprovado para uso interno em 28/12/2026 (S-17); documento técnico, não substitui parecer jurídico\
+**Status:** aprovado para uso interno em 28/12/2026 (S-17; revisões S-18 e S-19); documento técnico, não substitui parecer jurídico\
 **Canal de privacidade:** contato.liftrank@gmail.com
 
 Este documento registra quais dados pessoais o LiftRank trata, onde ficam, para quê, com qual base
@@ -212,20 +212,21 @@ legal) e eventuais registros de terceiros nas páginas públicas (política do G
 - **Lacunas e riscos monitorados:** banco SQLite sem criptografia própria (avaliação no S-22);
   aparelho comprometido/desbloqueado dá acesso aos dados locais; não há verificação de e-mail nem
   edição de nome/e-mail no app (V7); retenção e descarte formalizados no S-18 (seção 7 e Política
-  de Privacidade); resposta a incidentes ainda não está formalizada (S-19); coluna legada
-  `password` vazia a remover no S-21.
+  de Privacidade); resposta a incidentes formalizada no S-19
+  (`plano_resposta_incidentes.md`); coluna legada `password` vazia a remover no S-21.
 - **Incidentes:** como não há backend nem coleta centralizada, um incidente de dados pessoais
-  relevantes dependeria de acesso indevido ao aparelho do titular ou ao canal de e-mail. O
-  procedimento de identificação, contenção, avaliação, correção e comunicação à ANPD/titular
-  quando aplicável (art. 48 da LGPD) será formalizado no S-19.
+  relevantes dependeria de acesso indevido ao aparelho do titular, a arquivos exportados por ele
+  ou ao canal de e-mail/contas do mantenedor. O procedimento de identificação, contenção,
+  avaliação, correção e comunicação à ANPD/titular quando aplicável (art. 48 da LGPD) está em
+  `plano_resposta_incidentes.md` (S-19), com ficha-modelo de registro.
 
 ## 9. Referências e histórico de revisões
 
 - Lei nº 13.709/2018 (LGPD), em especial arts. 7º, 11, 14, 18, 37 e 48.
 - `docs/privacidade.html` (S-04, atualizada no S-16 e no S-18), `docs/termos.html` (S-08) e
   `docs/excluir-conta.html` (S-06).
-- `backlog_seguranca.md` (S-17/S-18), `IDEIAS_seguranca.md` (seções 2.2, 3.2 e Fase 4) e
-  `HISTORICO.md` (Etapas 21 e 22).
+- `plano_resposta_incidentes.md` (S-19), `backlog_seguranca.md` (S-17/S-18/S-19),
+  `IDEIAS_seguranca.md` (seções 2.2, 2.4, 3.2 e Fases 4/5) e `HISTORICO.md` (Etapas 21 a 23).
 - Código de referência: `LiftRankApp/src/db/migrate.ts`, `LiftRankApp/src/db/repo.ts`,
   `LiftRankApp/src/store/auth-store.ts`, `LiftRankApp/src/utils/login-throttle.ts`,
   `LiftRankApp/src/utils/export-files.ts`, `LiftRankApp/src/utils/app-links.ts`,
@@ -235,6 +236,7 @@ legal) e eventuais registros de terceiros nas páginas públicas (política do G
 |---|---|---|---|
 | 1.0 | 28/12/2026 | Versão inicial (S-17): inventário por categoria, finalidades, bases legais, retenção atual, onde fica, compartilhamento, direitos e lacunas (S-18/S-19/S-21/S-22). | Mantenedor (uso interno) |
 | 1.1 | 28/12/2026 | Regra formal de retenção e descarte (S-18): prazos por categoria (conta/treinos até exclusão/limpeza/desinstalação; sessão de conta até 7 dias sem uso; tentativas até login bem-sucedido; cache até sobrescrita/limpeza; e-mails até 12 meses após o encerramento, salvo dever legal), efeitos de exclusão/limpeza/desinstalação e Política de Privacidade (seção 8) alinhada. | Mantenedor (uso interno) |
+| 1.2 | 28/12/2026 | Resposta a incidentes formalizada (S-19): `plano_resposta_incidentes.md` (identificação, contenção, avaliação, comunicação à ANPD/titulares, correção, encerramento e ficha-modelo); seção 8 atualizada apontando o procedimento. | Mantenedor (uso interno) |
 
 **Revisar este mapa** sempre que houver nova categoria de dado, backend/sincronização, pagamentos,
 IA, dados de saúde/antropométricos, mudança de faixa etária, novo fornecedor/operador ou antes de
