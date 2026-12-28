@@ -69,10 +69,10 @@ function RootNavigator() {
 
   return (
     <Stack key={sessionKey}>
-      <Stack.Protected guard={canAccessApp} redirectTo="/(auth)/login">
+      <Stack.Protected guard={canAccessApp} redirectTo="(auth)">
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       </Stack.Protected>
-      <Stack.Protected guard={canAccessAuth} redirectTo="/">
+      <Stack.Protected guard={canAccessAuth} redirectTo="(tabs)">
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
       </Stack.Protected>
     </Stack>
