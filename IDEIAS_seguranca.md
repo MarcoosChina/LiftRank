@@ -835,15 +835,16 @@ antes de identificar a arquitetura e fazer cópias de segurança.
   cookies/rastreadores próprios.
 - [x] Política de Privacidade publicada e revisada. →
   <https://marcooschina.github.io/LiftRank/privacidade.html> (S-04,
-  `6b313ae`).
+  `6b313ae`; URL conferida em 28/12/2026 — HTTP 200).
 - [x] Termos de Uso publicados. →
   <https://marcooschina.github.io/LiftRank/termos.html> (S-08, `f9c89e7`),
-  linkados na tela Sobre e no rodapé da política.
+  linkados na tela Sobre e no rodapé da política; URL conferida em
+  28/12/2026 (HTTP 200; pendência de 404 encerrada).
 - [x] Exportação e exclusão implementadas. → Exportação manual de
   backup/CSV e exclusão de conta no drawer (cascata + sessão limpa).
 - [x] Página web de exclusão de conta publicada. →
   <https://marcooschina.github.io/LiftRank/excluir-conta.html> (S-06,
-  `9801f0a`), linkada na política.
+  `9801f0a`), linkada na política; URL conferida em 28/12/2026 (HTTP 200).
 - [x] Retenção definida. → Seção 8 da Política de Privacidade e seção 7 do
   `mapa_dados_lgpd.md` v1.1 (S-18): prazos por categoria, sem retenção
   pós-exclusão no LiftRank e e-mails de suporte por até 12 meses após o
@@ -1020,10 +1021,12 @@ com controles compensatórios, risco residual aceito, 6 gatilhos de revisão e
 roteiro alternativo; mapa atualizado para v1.4.
 
 1. Preencher a Play Console (S-05, bloqueado por acesso), copiando a URL da
-   página de exclusão.
+   página de exclusão; as URLs públicas de Política, Termos e exclusão foram
+   conferidas em 28/12/2026 (HTTP 200) e o checklist consolidado está em
+   `backlog_seguranca.md` (seção "Checklist de fechamento pré-lançamento").
 2. P2 completo (S-15 a S-22); validar as pendências manuais no aparelho/Expo
-   Go quando possível. Biometria/PIN opcional e backend/RLS/pagamentos/IA
-   ficam para depois.
+   Go quando possível, seguindo o mesmo checklist. Biometria/PIN opcional e
+   backend/RLS/pagamentos/IA ficam para depois.
 3. Só então avaliar backend/RLS/pagamentos/IA (S-23 e seguintes, P3
    condicional) conforme prioridade de produto.
 

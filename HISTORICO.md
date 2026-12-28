@@ -30,6 +30,7 @@
 - [Etapa 23 — Procedimento de resposta a incidentes (S-19)](#etapa-23--procedimento-de-resposta-a-incidentes-s-19)
 - [Etapa 24 — Remoção da coluna legada `password` (S-21)](#etapa-24--remoção-da-coluna-legada-password-s-21)
 - [Etapa 25 — Avaliação do SQLCipher e decisão de não adotar agora (S-22)](#etapa-25--avaliação-do-sqlcipher-e-decisão-de-não-adotar-agora-s-22)
+- [Etapa 26 — Fechamento das pendências pré-lançamento](#etapa-26--fechamento-das-pendências-pré-lançamento)
 
 ---
 
@@ -1730,13 +1731,77 @@ aparelho bloqueado e que o app não tem backend/nuvem.
 
 ---
 
+## Etapa 26 — Fechamento das pendências pré-lançamento
+
+**Período:** dezembro de 2026
+**Branch:** `docs/fechar-pendencias-pre-lancamento`
+**Commits:** commit de documentação desta branch (sem alteração de código do app)
+
+### 1. O problema
+
+Depois do S-22 não havia item P0–P2 desbloqueado no repositório: o S-05
+depende do acesso ao Play Console e do AAB de produção, e o P3 (S-23 a S-27)
+segue condicional. Restavam pendências de documentação e conferência externa:
+a URL de `termos.html` retornava 404 logo após o push do S-08, e as respostas
+do Play Console e as validações manuais no aparelho/Expo Go estavam
+espalhadas entre backlog e histórico.
+
+### 2. A decisão
+
+- **Fechar o que dá para verificar do repositório, sem mudar código nem
+  arquitetura:** conferir as três páginas públicas, atualizar as notas de
+  conferência e consolidar um checklist único para o que depende do Play
+  Console/AAB e do aparelho.
+- **Não antecipar decisões de produto:** S-23 a S-27 continuam condicionais;
+  a próxima ação executável segue sendo o S-05 quando o Console estiver
+  acessível.
+- **Manter as pendências manuais explícitas:** o checklist não marca como
+  feito o que ainda precisa ser testado no aparelho.
+
+### 3. O que foi entregue
+
+- **URLs públicas conferidas em 28/12/2026:** `privacidade.html`,
+  `termos.html` e `excluir-conta.html` responderam HTTP 200, com títulos
+  corretos e links internos entre si; a pendência de 404 do `termos.html`
+  foi encerrada.
+- `backlog_seguranca.md`: seção nova **Checklist de fechamento
+  pré-lançamento** (URLs, Play Console/AAB e validações manuais por item);
+  notas de S-04, S-06 e S-08 atualizadas com a conferência das URLs;
+  pré-requisitos externos do S-05; roteiro e registro de mudanças
+  atualizados.
+- `IDEIAS_seguranca.md`: checklist LGPD com as URLs conferidas e próximos
+  passos apontando para o checklist consolidado.
+- Este histórico (Etapa 26).
+
+### 4. Como foi validado
+
+- Requisições HTTP às três URLs públicas em 28/12/2026 (status 200, títulos e
+  links entre Política, Termos e exclusão).
+- Sem alteração de código do app: `npx tsc --noEmit`, `npx expo lint` e
+  `npx jest --ci` → 129/129 (13 suites) continuam passando.
+- **Pendências manuais mantidas:** S-20, S-07, S-08 (botão Termos no app),
+  S-09, S-10, S-11, S-12, S-14, S-15, S-16, S-21 e a validação visual da
+  correção de navegação `redirectTo` (`0dd919c`), agora listadas no checklist
+  do `backlog_seguranca.md`.
+
+### 5. Próximos passos
+
+1. S-05: preencher "Segurança dos dados" no Play Console e gerar/enviar o AAB
+   de produção pelo EAS (bloqueado por acesso externo).
+2. Validar no aparelho/Expo Go os itens do checklist de fechamento
+   pré-lançamento.
+3. P3 (S-23 a S-27) fica para depois do lançamento, conforme prioridade de
+   produto.
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
 4. **Validação:** tipos, lint e 129 testes (13 suites).
-5. **Próximo passo:** preencher o Play Console (S-05) e validar as pendências manuais; SQLCipher avaliado no S-22 (não adotar agora) e P3 (S-23 a S-27) fica para depois do lançamento.
+5. **Próximo passo:** preencher o Play Console (S-05) e validar as pendências manuais no aparelho (checklist no `backlog_seguranca.md`); URLs públicas conferidas em 200, SQLCipher avaliado no S-22 (não adotar agora) e P3 (S-23 a S-27) fica para depois do lançamento.
 
 ## Glossário rápido
 
