@@ -19,8 +19,14 @@ status e critério de conclusão.
 > Motivo: depende do seu acesso ao Play Console e do AAB de produção. As
 > respostas estão preparadas no item S-05 abaixo, a política está publicada
 > e a página web de exclusão já está no ar. Enquanto o Console não estiver
-> disponível, o próximo item executável é **S-22 — Avaliar criptografia
-> do SQLite (SQLCipher)** (`P2`, `L`). O S-21 (remover a coluna legada
+> disponível, não há item P0–P2 desbloqueado para executar. O S-22
+> (avaliar criptografia do SQLite/SQLCipher) foi concluído: decisão
+> registrada em `decisao_criptografia_sqlite.md` v1.0 de **não adotar o
+> SQLCipher agora**, mantendo os controles compensatórios, com risco
+> residual aceito e gatilhos de revisão; sem alteração de código do app, e o
+> `mapa_dados_lgpd.md` passou para a v1.4. Com isso o P2 está completo
+> (8/8) e o próximo passo é o S-05 (Play Console) quando houver acesso; o
+> P3 (S-23 a S-27) é condicional/futuro. O S-21 (remover a coluna legada
 > `password`) foi concluído: schema v6 reconstrói `users` sem a coluna
 > preservando contas/treinos/FKs, o fallback de texto puro saiu do login e
 > da troca de senha, a migração v5 → v6 é coberta por teste real com SQLite
@@ -75,9 +81,9 @@ status e critério de conclusão.
 |---|---|---|
 | P0 | 5 | 6 |
 | P1 | 8 | 8 |
-| P2 | 7 | 8 |
+| P2 | 8 | 8 |
 | P3 | 0 | 5 |
-| **Geral** | **20** | **27** |
+| **Geral** | **21** | **27** |
 
 ## Índice
 
@@ -104,7 +110,7 @@ status e critério de conclusão.
 | **S-19** | Procedimento de resposta a incidentes | P2 | S | ✅ feito (`plano_resposta_incidentes.md`) |
 | **S-20** | Migrar a sessão para `expo-secure-store` | P2 | S | ✅ feito (`135a579`) |
 | **S-21** | Remover a coluna legada `password` | P2 | S | ✅ feito (schema v6, migração testada) |
-| **S-22** | Avaliar criptografia do SQLite (SQLCipher) | P2 | L | ⏳ |
+| **S-22** | Avaliar criptografia do SQLite (SQLCipher) | P2 | L | ✅ feito (`decisao_criptografia_sqlite.md`) |
 | **S-23** | Backend e sincronização (Supabase + RLS) | P3 | L | ⏳ |
 | **S-24** | Pagamentos com validação no servidor | P3 | L | ⏳ |
 | **S-25** | IA via backend | P3 | L | ⏳ |
@@ -796,11 +802,41 @@ status e critério de conclusão.
     em 13 suites**; falta validação manual no aparelho/Expo Go (login com
     conta existente e cadastro novo após atualizar o app sobre um banco v5).
 
-- [ ] **S-22 · Avaliar criptografia do SQLite (SQLCipher)** · `P2` · `L`
+- [x] **S-22 · Avaliar criptografia do SQLite (SQLCipher)** · `P2` · `L` · ✅
   - **Por quê:** o Android já criptografa o armazenamento (FBE) quando o
     aparelho está bloqueado. SQLCipher exigiria build nativo e chave.
-  - **O que fazer:** avaliar custo/benefício e registrar a decisão.
-  - **Pronto quando:** decisão documentada (provável "não fazer agora").
+  - **O que foi feito:** avaliação de custo/benefício registrada em
+    `decisao_criptografia_sqlite.md` v1.0 (documento interno aprovado para
+    uso interno em 28/12/2026). O `expo-sqlite ~58.0.20` suporta SQLCipher
+    via plugin (`useSQLCipher: true`) em Android, iOS e macOS, mas não no
+    Expo Go nem na web; exige build nativo novo (`prebuild`/EAS, não OTA),
+    gestão de chave no SecureStore, `PRAGMA key` logo após abrir e
+    `PRAGMA cipher_version` para confirmar, migração explícita do banco em
+    texto puro existente, tratamento de conexões extras
+    (`withExclusiveTransactionAsync` em `savePlanChanges` não herda a
+    chave e o `kv-store` abre banco próprio sem chave) e nova matriz de
+    testes manuais.
+  - **Decisão:** **não adotar o SQLCipher agora**; manter os controles
+    compensatórios (armazenamento privado + criptografia do dispositivo,
+    `minSdk 24`, `android.allowBackup: false`, PBKDF2+salt, coluna legada
+    removida no S-21, sessão no SecureStore, sem backend/nuvem, logs em
+    `__DEV__`) e o risco residual aceito (acesso local por aparelho
+    desbloqueado/comprometido ou extração dos arquivos privados). Seis
+    gatilhos de revisão (dados sensíveis/saúde, backend/pagamentos/IA/nuvem,
+    exigência de loja/auditoria/incidente, development builds nativos,
+    aumento de base/marketing, revisão anual) e o roteiro caso a decisão mude
+    estão no documento.
+  - **Docs:** `decisao_criptografia_sqlite.md` v1.0, `mapa_dados_lgpd.md`
+    v1.4 (seções 1 e 8, referências e histórico), `backlog_seguranca.md`,
+    `IDEIAS_seguranca.md` e `HISTORICO.md` (Etapa 25). `docs/privacidade.html`
+    (seção 3) já informava que o banco não é criptografado separadamente e
+    permanece correto; `plano_resposta_incidentes.md` não precisou mudar.
+  - **Feito em:** branch `feature/avaliar-sqlcipher`;
+    `decisao_criptografia_sqlite.md` v1.0.
+  - **Pronto quando:** decisão documentada. → Decisão registrada e aprovada
+    para uso interno; sem alteração de código do app, `npx tsc --noEmit`,
+    `npx expo lint` e `npx jest --ci` → **129/129 testes em 13 suites**;
+    sem pendência manual específica do S-22.
 
 ------------------------------------------------------------------------
 
@@ -862,7 +898,7 @@ enquanto a arquitetura não mudar:
 |---|---|
 | #1 Autenticação segura | S-03, S-07, S-09, S-15, S-16 |
 | #2 Controle de acesso | S-02, S-11 |
-| #3 Criptografia / #4 HTTPS | S-22 (avaliação) |
+| #3 Criptografia / #4 HTTPS | S-22 (avaliado; não adotar SQLCipher agora — ver `decisao_criptografia_sqlite.md`) |
 | #5 Hashing de senhas | S-07 |
 | #6 SQL Injection | Já resolvido (consultas parametrizadas) |
 | #8 Rate limiting | S-15 |
@@ -886,9 +922,9 @@ enquanto a arquitetura não mudar:
 1. **Fechar o risco de dados na nuvem:** S-01 ✅ → S-04 ✅.
 2. **Fechar os fluxos de conta:** S-02 ✅ → S-03 ✅ → S-06 ✅.
 3. **Preparar a loja:** S-05 (⛔ bloqueado pelo acesso ao Play Console; URL de exclusão já publicada).
-4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 ✅ → S-14 ✅ → S-15 ✅ → S-16 ✅ → S-17 ✅ → S-18 ✅ → S-19 ✅ → S-21 ✅ (P1 completo; próximo executável P2: S-22).
+4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 ✅ → S-14 ✅ → S-15 ✅ → S-16 ✅ → S-17 ✅ → S-18 ✅ → S-19 ✅ → S-21 ✅ → S-22 ✅ (P1 e P2 completos; S-22 avaliado com decisão de não adotar SQLCipher agora).
 5. **Publicar:** S-08 ✅ (Termos publicados e linkados no app; conferir a URL após o push).
-6. **Depois do lançamento:** P2 e P3 conforme prioridade de produto.
+6. **Depois do lançamento:** P3 (S-23 a S-27) conforme prioridade de produto; P2 completo.
 
 ## Como atualizar este backlog
 
@@ -936,3 +972,4 @@ Uma tarefa só fecha quando:
 | 28/12/2026 | S-18 concluído (branch `feature/retencao-descarte`): regra formal de retenção e descarte no `mapa_dados_lgpd.md` v1.1 (seção 7) e refletida na Política de Privacidade seções 7 e 8 — conta/treinos até exclusão/limpeza/desinstalação sem retenção pós-exclusão, sessão de conta até 7 dias sem uso, tentativas até login bem-sucedido, cache até sobrescrita/limpeza, e-mails de suporte até 12 meses após o encerramento; exclusão de conta em cascata vs. limpeza/desinstalação de todos os dados locais documentadas; sem alteração de código; 129 testes seguem passando em 12 suites; próximo executável é S-19 (resposta a incidentes). |
 | 28/12/2026 | S-19 concluído (branch `feature/resposta-incidentes`): procedimento interno de resposta a incidentes em `plano_resposta_incidentes.md` v1.0 (identificação, contenção, avaliação, comunicação à ANPD/titulares quando aplicável, correção, encerramento e ficha-modelo), `mapa_dados_lgpd.md` v1.2 apontando o procedimento; sem alteração de código; 129 testes seguem passando em 12 suites; próximo executável é S-21 (coluna legada `password`). |
 | 28/12/2026 | S-21 concluído (branch `feature/remover-coluna-password`): schema v6 remove a coluna legada `password` reconstruindo `users` com dados/FKs preservados, remove o fallback de texto puro do login/troca de senha, adiciona teste de migração v5 → v6 com SQLite real e atualiza `mapa_dados_lgpd.md` para v1.3; 129 testes passando em 13 suites; próximo executável é S-22 (avaliação do SQLCipher). |
+| 28/12/2026 | S-22 concluído (branch `feature/avaliar-sqlcipher`): decisão registrada em `decisao_criptografia_sqlite.md` v1.0 — **não adotar o SQLCipher agora** — com análise de custo/benefício no Expo SDK 58 (build nativo, chave no SecureStore, migração do banco em texto puro, `withExclusiveTransactionAsync`/`kv-store`, indisponibilidade no Expo Go/web), controles compensatórios, risco residual aceito, 6 gatilhos de revisão e roteiro alternativo; `mapa_dados_lgpd.md` v1.4; sem alteração de código do app; 129 testes passando em 13 suites; P2 completo (8/8) e geral 21/27; próximo é S-05 (bloqueado pelo Play Console); P3 condicional. |

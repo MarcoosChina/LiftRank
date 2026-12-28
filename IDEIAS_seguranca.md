@@ -70,7 +70,7 @@ convidado.
 | Verificação de e-mail | ❌ |
 | Exclusão de conta | ✅ (drawer, dupla confirmação, cascata) |
 | Rate limiting / bloqueio de tentativas | ✅ (S-15; atraso progressivo no login local, sem backend) |
-| Criptografia do SQLite em repouso | ❌ |
+| Criptografia do SQLite em repouso | ❌ (S-22: decisão de não adotar SQLCipher agora; ver `decisao_criptografia_sqlite.md`) |
 | Backups automáticos (servidor) | ❌ (há exportação manual) |
 | Termos de Uso | ✅ (S-08) |
 | Pagamentos e IA | ❌ (planejados) |
@@ -167,7 +167,14 @@ depende de funcionalidades e tecnologias adotadas.
   SQLite; como não há backend, não existe autorização imposta pelo
   servidor. O convidado usa `user_id = 1`.
 - **#3 Criptografia:** não há tráfego de dados para servidores (não há
-  API); o SQLite **não é criptografado em repouso**.
+  API); o SQLite **não é criptografado em repouso**. O S-22 avaliou o
+  SQLCipher e decidiu **não adotá-lo agora**
+  (`decisao_criptografia_sqlite.md` v1.0): mantém criptografia do dispositivo
+  + armazenamento privado, `android.allowBackup: false`, senha em hash,
+  sessão no SecureStore e os demais controles, com risco residual aceito e
+  gatilhos de revisão (dados sensíveis, backend/pagamentos/IA/nuvem,
+  exigência de loja/auditoria/incidente, development builds nativos, aumento
+  de base/marketing, revisão anual).
 - **#4 HTTPS/TLS:** a única URL externa é a política no GitHub Pages
   (HTTPS).
 - **#5 Hashing de senhas:** ✅ **PBKDF2-HMAC-SHA256 + salt por usuário**
@@ -700,9 +707,10 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 > **Hoje:** a Política de Privacidade está publicada e revisada (S-04),
 > há exportação manual, exclusão de conta no app, página web de exclusão
 > (S-06), Termos de Uso publicados (S-08), canal com prazo/processo, mapa
-> de dados e retenção/descarte formalizados (`mapa_dados_lgpd.md` v1.2,
-> S-17/S-18) e resposta a incidentes no `plano_resposta_incidentes.md`
-> (S-19).
+> de dados e retenção/descarte formalizados (`mapa_dados_lgpd.md` v1.4,
+> S-17/S-18/S-21/S-22), resposta a incidentes no `plano_resposta_incidentes.md`
+> (S-19) e decisão de não adotar SQLCipher agora
+> (`decisao_criptografia_sqlite.md`, S-22).
 
 ### Fase 5 --- Operação segura
 
@@ -802,6 +810,13 @@ antes de identificar a arquitetura e fazer cópias de segurança.
 - [x] Segredos fora do aplicativo. → Não há chaves/segredos no bundle.
 - [x] Backup do sistema desativado. → `android.allowBackup: false`
   (commit `8fc85f6`).
+- [x] Criptografia do banco em repouso avaliada. → S-22
+  (`decisao_criptografia_sqlite.md` v1.0): decisão de **não adotar o
+  SQLCipher agora**, mantendo os controles compensatórios (armazenamento
+  privado + criptografia do dispositivo, `allowBackup: false`, PBKDF2+salt,
+  sessão no SecureStore, sem backend/nuvem), risco residual aceito e
+  gatilhos de revisão; a Política de Privacidade não promete criptografia
+  própria do banco.
 - [x] Rate limiting. → Login local com atraso progressivo após 5 falhas
   seguidas (S-15, `a373d50`), zerado no sucesso e sem bloqueio permanente;
   não há API/backend para limitar.
@@ -940,7 +955,7 @@ Backend: nenhum. Nuvem: nenhuma. Autenticação externa: nenhuma.
 | --- | --- |
 | Alta | Reset de senha local não prova posse do e-mail (qualquer um com acesso ao aparelho troca a senha). → **Resolvido no S-03** (`resetPassword` removido; troca exige a senha atual). |
 | Alta | Sem exclusão de conta no app; a Play Store exige esse fluxo. → **Resolvido no S-02** (`deleteUser` + drawer). |
-| Média | Banco SQLite não criptografado em repouso; acesso físico ao aparelho expõe os dados. |
+| Média | Banco SQLite não criptografado em repouso; acesso físico ao aparelho expõe os dados. → **Avaliado no S-22** (`decisao_criptografia_sqlite.md` v1.0): SQLCipher não adotado agora; risco residual aceito com controles compensatórios (criptografia do dispositivo, `allowBackup: false`, armazenamento privado, senha em hash, sessão no SecureStore) e gatilhos de revisão. |
 | Média | Sem verificação de e-mail; a sessão de conta expira após 7 dias sem uso (S-16) e o login local tem atraso progressivo após 5 falhas (S-15). |
 | Baixa | Sem backup automático de servidor (existe exportação manual); o backup do sistema Android está desativado. |
 | Baixa | Termos de Uso publicados (S-08); retenção/descarte formalizados no S-18 e resposta a incidentes no S-19 (`plano_resposta_incidentes.md`). |
@@ -999,13 +1014,18 @@ encerramento e ficha-modelo, e mapa atualizado para v1.2; remoção da coluna
 legada `password` concluída no S-21 (schema v6, `users` reconstruída sem a
 coluna preservando contas, treinos e FKs, fallback de texto puro removido do
 login/troca de senha, migração v5 → v6 coberta em teste real; mapa atualizado
-para v1.3).
+para v1.3); decisão sobre criptografia do SQLite avaliada no S-22
+(`decisao_criptografia_sqlite.md` v1.0): **não adotar o SQLCipher agora**,
+com controles compensatórios, risco residual aceito, 6 gatilhos de revisão e
+roteiro alternativo; mapa atualizado para v1.4.
 
 1. Preencher a Play Console (S-05, bloqueado por acesso), copiando a URL da
    página de exclusão.
-2. Seguir para o próximo item P2 (S-22 SQLCipher). Biometria/PIN opcional e
-   backend/RLS/pagamentos/IA ficam para depois.
-3. Só então avaliar backend/RLS/pagamentos/IA (S-23 e seguintes).
+2. P2 completo (S-15 a S-22); validar as pendências manuais no aparelho/Expo
+   Go quando possível. Biometria/PIN opcional e backend/RLS/pagamentos/IA
+   ficam para depois.
+3. Só então avaliar backend/RLS/pagamentos/IA (S-23 e seguintes, P3
+   condicional) conforme prioridade de produto.
 
 **6. Testes necessários**
 
