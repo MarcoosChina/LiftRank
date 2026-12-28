@@ -29,6 +29,7 @@
 - [Etapa 22 — Retenção e descarte formalizados (S-18)](#etapa-22--retenção-e-descarte-formalizados-s-18)
 - [Etapa 23 — Procedimento de resposta a incidentes (S-19)](#etapa-23--procedimento-de-resposta-a-incidentes-s-19)
 - [Etapa 24 — Remoção da coluna legada `password` (S-21)](#etapa-24--remoção-da-coluna-legada-password-s-21)
+- [Etapa 25 — Avaliação do SQLCipher e decisão de não adotar agora (S-22)](#etapa-25--avaliação-do-sqlcipher-e-decisão-de-não-adotar-agora-s-22)
 
 ---
 
@@ -1639,13 +1640,103 @@ coluna não era mais usada por contas novas, mas `registerUser`,
 
 ---
 
+## Etapa 25 — Avaliação do SQLCipher e decisão de não adotar agora (S-22)
+
+**Período:** dezembro de 2026
+**Branch:** `feature/avaliar-sqlcipher`
+**Commits:** commit de documentação desta branch (sem alteração de código do app)
+
+### 1. O problema
+
+O LiftRank guarda os dados locais em `liftrank.db` (SQLite, schema v6) sem
+criptografia própria do arquivo. O S-22 pedia avaliar o custo/benefício de
+adotar o SQLCipher (criptografia em repouso do SQLite) e registrar a decisão,
+considerando que o Android já aplica criptografia do dispositivo (FBE) com o
+aparelho bloqueado e que o app não tem backend/nuvem.
+
+### 2. A decisão
+
+- **Não adotar o SQLCipher agora:** o custo/risco operacional (build nativo,
+  gestão de chave, migração do banco em texto puro, indisponibilidade no
+  Expo Go/web, testes manuais extensos) é desproporcional ao ganho
+  incremental para o estado atual (dados de treino locais, sem dados
+  sensíveis de saúde, sem backend/nuvem).
+- **Análise baseada no app real e no SDK 58:** `expo-sqlite ~58.0.20` tem
+  SQLCipher via plugin `useSQLCipher: true` em Android/iOS/macOS, mas não no
+  Expo Go nem na web; exige `prebuild`/build nativo novo (não OTA),
+  `PRAGMA key` logo após abrir + `PRAGMA cipher_version`, não criptografa
+  banco em texto puro existente, e conexões extras
+  (`withExclusiveTransactionAsync` em `savePlanChanges` e o
+  `kv-store`/`ExpoSQLiteStorage`) não herdam a chave.
+- **Controles compensatórios mantidos:** armazenamento privado + criptografia
+  do dispositivo (`minSdk 24`), `android.allowBackup: false`,
+  PBKDF2-HMAC-SHA256 + salt, coluna legada `password` removida (S-21), sessão
+  no `expo-secure-store`, atraso progressivo no login, sem
+  backend/nuvem/analytics, exportação manual com aviso e logs restritos a
+  `__DEV__`.
+- **Risco residual aceito e revisável:** acesso local por aparelho
+  desbloqueado/comprometido ou extração dos arquivos privados, ciente de que
+  são dados de treino local sem cópia remota. Seis gatilhos de revisão
+  (dados sensíveis/saúde, backend/pagamentos/IA/nuvem, exigência de
+  loja/auditoria/incidente, development builds nativos, aumento de
+  base/marketing, revisão anual) e roteiro mínimo caso a decisão mude foram
+  registrados.
+- **Política continua correta:** `docs/privacidade.html` (seção 3) já informa
+  que o banco não é criptografado separadamente pelo LiftRank e que a
+  proteção física depende do bloqueio/atualização do aparelho; nenhuma
+  promessa de criptografia foi adicionada.
+
+### 3. O que foi entregue
+
+- `decisao_criptografia_sqlite.md` v1.0 (novo, interno): contexto, recursos
+  do Expo SDK 58, benefício esperado, custos/riscos, decisão, controles
+  compensatórios, risco residual, gatilhos de revisão e roteiro caso a
+  decisão mude.
+- `mapa_dados_lgpd.md` v1.4: seção 1 e seção 8 apontam a decisão,
+  referências e histórico.
+- `backlog_seguranca.md`: S-22 concluído, progresso 21/27 e P2 8/8 (P2
+  completo); próximo executável S-05 (bloqueado pelo Play Console); P3
+  condicional; rastreabilidade e registro de mudanças atualizados.
+- `IDEIAS_seguranca.md`: tabela "o que já existe", #3 Criptografia, Fase 4,
+  checklist de segurança, riscos, resumo do plano incremental e próximos
+  passos atualizados.
+- Este histórico (Etapa 25).
+
+### 4. Como foi validado
+
+- Pesquisa e conferência no `expo-sqlite` do SDK 58 (documentação oficial e
+  material instalado em
+  `node_modules/expo-sqlite/skills/expo-sqlite/references/web-and-config.md`)
+  e no código/configuração do app (`app.json`, `_layout.tsx`,
+  `repo.ts`/`savePlanChanges`, `migrate.ts`, `auth-store.ts`,
+  `login-throttle.ts`).
+- Revisão cruzada com `docs/privacidade.html` (seção 3),
+  `mapa_dados_lgpd.md` e `plano_resposta_incidentes.md` (sem alteração
+  necessária).
+- Sem alteração de código do app: `npx tsc --noEmit`, `npx expo lint` e
+  `npx jest --ci` → 129/129 (13 suites) continuam passando.
+- **Pendência manual:** nenhuma específica do S-22; seguem as pendências
+  manuais anteriores (S-20, S-07, S-08, S-09, S-10, S-11, S-12, S-14, S-15,
+  S-16 e S-21).
+
+### 5. Próximos passos
+
+1. S-05: preencher "Segurança dos dados" no Play Console (bloqueado pelo
+   acesso ao Play Console/AAB).
+2. Validar as pendências manuais no aparelho/Expo Go quando possível.
+3. P3 (S-23 a S-27) fica para depois do lançamento, conforme prioridade de
+   produto; reavaliar o SQLCipher se algum dos gatilhos de
+   `decisao_criptografia_sqlite.md` ocorrer.
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
 4. **Validação:** tipos, lint e 129 testes (13 suites).
-5. **Próximo passo:** preencher o Play Console (S-05), avaliar o SQLCipher (S-22) e lançar.
+5. **Próximo passo:** preencher o Play Console (S-05) e validar as pendências manuais; SQLCipher avaliado no S-22 (não adotar agora) e P3 (S-23 a S-27) fica para depois do lançamento.
 
 ## Glossário rápido
 
