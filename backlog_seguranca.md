@@ -3,7 +3,7 @@
 ## LiftRank — Backlog de segurança e privacidade
 
 **Criado em:** 16/12/2026\
-**Atualizado em:** 22/12/2026\
+**Atualizado em:** 28/12/2026\
 **Origem:** `IDEIAS_seguranca.md` (plano) + auditoria do código\
 **Objetivo:** transformar o plano em tarefas executáveis, com urgência,
 status e critério de conclusão.
@@ -19,13 +19,15 @@ status e critério de conclusão.
 > Motivo: depende do seu acesso ao Play Console e do AAB de produção. As
 > respostas estão preparadas no item S-05 abaixo, a política está publicada
 > e a página web de exclusão já está no ar. Enquanto o Console não estiver
-> disponível, o próximo item executável é **S-16 — Expiração de sessão
-> ou bloqueio biométrico** (`P2`, `M`), seguido de **S-17 — Mapa de dados
-> LGPD formal**. O S-15 (atraso progressivo após tentativas de login
-> falhas) foi concluído: o contador fica em memória/`kv-store`, zera no
-> login bem-sucedido e aplica esperas de 5 s a 30 s a partir da 5ª falha
-> seguida, com contagem regressiva na tela e sem bloqueio permanente. Os
-> itens P1 foram concluídos: a exportação de backup agora avisa antes de
+> disponível, o próximo item executável é **S-17 — Mapa de dados
+> LGPD formal** (`P2`, `M`), seguido de **S-18 — Definir retenção e
+> descarte**. O S-16 (expiração de sessão) foi concluído: a sessão de conta
+> expira após 7 dias sem uso, o último uso é renovado ao abrir/voltar ao app
+> e o modo convidado não expira. O S-15 (atraso progressivo após tentativas
+> de login falhas) também foi concluído: o contador fica em memória/`kv-store`,
+> zera no login bem-sucedido e aplica esperas de 5 s a 30 s a partir da 5ª
+> falha seguida, com contagem regressiva na tela e sem bloqueio permanente.
+> Os itens P1 foram concluídos: a exportação de backup agora avisa antes de
 > gerar, usa arquivos reais com nomes claros (`liftrank-backup-AAAA-MM-DD.json`
 > e `liftrank-historico-AAAA-MM-DD.csv`) e a política foi atualizada (S-14).
 > A revisão de logs confirmou que todas as 21 chamadas `console.*` do app
@@ -54,9 +56,9 @@ status e critério de conclusão.
 |---|---|---|
 | P0 | 5 | 6 |
 | P1 | 8 | 8 |
-| P2 | 2 | 8 |
+| P2 | 3 | 8 |
 | P3 | 0 | 5 |
-| **Geral** | **15** | **27** |
+| **Geral** | **16** | **27** |
 
 ## Índice
 
@@ -77,7 +79,7 @@ status e critério de conclusão.
 | **S-13** | Revisar logs | P1 | S | ✅ feito (revisão registrada) |
 | **S-14** | Revisar a exportação de backup | P1 | S | ✅ feito (`e81f7de`) |
 | **S-15** | Atraso progressivo após tentativas falhas | P2 | S | ✅ feito (`a373d50`) |
-| **S-16** | Expiração de sessão ou bloqueio biométrico | P2 | M | ⏳ |
+| **S-16** | Expiração de sessão ou bloqueio biométrico | P2 | M | ✅ feito (`af90219`; 7 dias sem uso) |
 | **S-17** | Mapa de dados LGPD formal | P2 | M | ⏳ |
 | **S-18** | Definir retenção e descarte | P2 | S | ⏳ |
 | **S-19** | Procedimento de resposta a incidentes | P2 | S | ⏳ |
@@ -547,13 +549,43 @@ status e critério de conclusão.
     aparelho/Expo Go** o atraso progressivo e a contagem regressiva no
     login — pendência manual.
 
-- [ ] **S-16 · Expiração de sessão ou bloqueio biométrico** · `P2` · `M`
-  - **Por quê:** hoje o app reabre logado para sempre. Não há token, mas
+- [x] **S-16 · Expiração de sessão ou bloqueio biométrico** · `P2` · `M` · ✅
+  - **Por quê:** antes o app reabria logado para sempre. Não há token, mas
     há dados pessoais na tela.
-  - **O que fazer:** escolher uma abordagem — exigir login após N dias
-    sem uso ou oferecer bloqueio com biometria/PIN
-    (`expo-local-authentication`), opcional nas configurações.
-  - **Pronto quando:** comportamento definido, implementado e testado.
+  - **Decisão registrada:** abordagem escolhida em 28/12/2026 — expirar a
+    sessão de conta após **7 dias sem uso** (sem biometria/PIN por
+    enquanto), em vez de adicionar `expo-local-authentication`; o modo
+    convidado não expira.
+  - **O que foi feito:**
+    - `src/store/auth-store.ts`: o registro de conta no SecureStore agora
+      inclui `lastActiveAt` (epoch ms do último uso, sem senha/nome/e-mail);
+      sessões do formato anterior sem esse campo continuam válidas e são
+      migradas no próximo uso;
+    - `SESSION_IDLE_TIMEOUT_MS` (7 dias) e `isAccountSessionExpired`: após
+      7 dias completos sem uso, a restauração remove a sessão salva e volta
+      ao login sem consultar o banco; dentro do prazo, renova o último uso;
+    - ao ir para segundo plano, `touchAuthSession` atualiza o último uso;
+      ao voltar ao primeiro plano, `checkAuthSessionExpiry` encerra a
+      sessão se expirou ou renova o horário, ligado ao `AppState` em
+      `src/app/_layout.tsx`;
+    - `docs/privacidade.html` (seção 3) atualizada com a expiração de 7
+      dias e o registro mínimo de último uso; data 28/12/2026;
+    - patches do SDK 58 alinhados com `npx expo install --fix` (`15f9e19`:
+      `expo ~58.1.5`, `expo-router ~58.1.2`, `expo-sqlite ~58.0.20`, entre
+      outros) para manter `expo-doctor` 20/20; o `npm audit` passou a
+      registrar 24 alertas residuais (20 moderados, 4 altos, 0 críticos),
+      sendo 3 moderados de produção (`expo`/`@expo/fingerprint`/`minimatch`)
+      e nenhum alto de produção.
+  - **Feito em:** `15f9e19` (deps) e `af90219` (código), branch
+    `feature/expiracao-sessao`.
+  - **Pronto quando:** comportamento definido, implementado e testado. →
+    `tsc`, lint e **129/129 testes em 12 suites** passam (9 novos casos em
+    `auth-store.test.ts`: expiração no limite de 7 dias, renovação dentro
+    do prazo, sessão antiga sem `lastActiveAt`, convidado sem expiração,
+    validação de formato, `touchAuthSession` e `checkAuthSessionExpiry`);
+    `expo-doctor` 20/20, `expo install --check` limpo e `expo export
+    --platform android` passa. **Falta validar no aparelho/Expo Go** a
+    expiração após 7 dias e o retorno ao login — pendência manual.
 
 - [ ] **S-17 · Mapa de dados LGPD formal** · `P2` · `M`
   - **O que fazer:** inventário por categoria (conta, treino,
@@ -715,7 +747,7 @@ enquanto a arquitetura não mudar:
 1. **Fechar o risco de dados na nuvem:** S-01 ✅ → S-04 ✅.
 2. **Fechar os fluxos de conta:** S-02 ✅ → S-03 ✅ → S-06 ✅.
 3. **Preparar a loja:** S-05 (⛔ bloqueado pelo acesso ao Play Console; URL de exclusão já publicada).
-4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 ✅ → S-14 ✅ → S-15 ✅ (P1 completo; próximo executável P2: S-16).
+4. **Endurecer:** S-07 ✅ → S-20 ✅ → S-09 ✅ → S-10 ✅ → S-11 ✅ → S-12 ✅ → S-13 ✅ → S-14 ✅ → S-15 ✅ → S-16 ✅ (P1 completo; próximo executável P2: S-17).
 5. **Publicar:** S-08 ✅ (Termos publicados e linkados no app; conferir a URL após o push).
 6. **Depois do lançamento:** P2 e P3 conforme prioridade de produto.
 
@@ -759,3 +791,5 @@ Uma tarefa só fecha quando:
 | 21/12/2026 | S-13 concluído (revisão sem alteração de código): 21 chamadas `console.*` em `src` revisadas, todas restritas a `__DEV__` e sem e-mail, senha, hash, sessão ou conteúdo de treino; 107 testes passando; próximo executável é S-14. |
 | 22/12/2026 | S-14 concluído (`e81f7de`): aviso via `ConfirmDialog` antes de exportar, arquivos reais `liftrank-backup-AAAA-MM-DD.json` e `liftrank-historico-AAAA-MM-DD.csv` no cache privado via `expo-file-system` + `expo-sharing`, política atualizada e 7 testes do helper; 114 testes passando em 11 suites; P1 completo; próximo executável é S-15 (P2). |
 | 22/12/2026 | S-15 concluído (`a373d50`): atraso progressivo no login após 5 falhas seguidas (5 s a 30 s, com teto e sem bloqueio permanente), contador em memória/`kv-store` zerado no sucesso, contagem regressiva e botão desabilitado na tela, política atualizada e 6 testes do helper; 120 testes passando em 12 suites; próximo executável é S-16. |
+| 28/12/2026 | Patches do SDK 58 alinhados (`15f9e19`, `expo install --fix`) para `expo-doctor` 20/20; `npm audit` passou a 24 alertas residuais (20 moderados, 4 altos, 0 críticos), 3 moderados de produção e nenhum alto em produção. |
+| 28/12/2026 | S-16 concluído (`af90219`): sessão de conta expira após 7 dias sem uso (`lastActiveAt` no SecureStore, renovado ao abrir/voltar ao app e ao ir para segundo plano), sessões antigas migram, modo convidado não expira, política atualizada e 9 novos testes; 129 testes passando em 12 suites; próximo executável é S-17. |

@@ -24,6 +24,7 @@
 - [Etapa 17 — Revisão de logs (S-13)](#etapa-17--revisão-de-logs-s-13)
 - [Etapa 18 — Exportação de backup com arquivos reais (S-14)](#etapa-18--exportação-de-backup-com-arquivos-reais-s-14)
 - [Etapa 19 — Atraso progressivo após tentativas de login falhas (S-15)](#etapa-19--atraso-progressivo-após-tentativas-de-login-falhas-s-15)
+- [Etapa 20 — Expiração de sessão de conta após 7 dias (S-16)](#etapa-20--expiração-de-sessão-de-conta-após-7-dias-s-16)
 
 ---
 
@@ -1233,13 +1234,99 @@ dificulta a curiosidade e o teste manual de senhas na tela.
 
 ---
 
+## Etapa 20 — Expiração de sessão de conta após 7 dias (S-16)
+
+**Período:** dezembro de 2026
+**Branch:** `feature/expiracao-sessao`
+**Commits:** `15f9e19` (deps) + `af90219` (código) + commit de documentação
+
+### 1. O problema
+
+A sessão de conta ficava salva no SecureStore e o app reabria logado para
+sempre. Não há token nem backend, mas a tela mostra dados pessoais (nome,
+e-mail, treinos e histórico); em um aparelho compartilhado, bastava abrir o
+app para ver tudo. Havia também desalinhamento de patches do SDK 58 acusado
+pelo `expo-doctor`.
+
+### 2. A decisão
+
+- **Opção escolhida:** expirar a sessão de conta após **7 dias sem uso**, sem
+  biometria/PIN por enquanto (não adicionar `expo-local-authentication`). O
+  modo convidado não tem senha e não expira.
+- **Registro mínimo:** o registro de conta no SecureStore continua
+  `version: 1`, `mode: 'account'`, `userId`, agora com `lastActiveAt` (epoch
+  ms do último uso, sem nome/e-mail/senha). Sessões antigas sem esse campo
+  continuam válidas e são migradas com o horário atual no próximo uso.
+- **Limite:** `SESSION_IDLE_TIMEOUT_MS` (7 dias em ms) e
+  `isAccountSessionExpired(lastActiveAt, now)`: expira quando
+  `now - lastActiveAt >= 7 dias`; restauração expirada remove a sessão e volta
+  ao login sem consultar o banco; dentro do prazo, renova o último uso.
+- **Ciclo de vida:** ao ir para segundo plano, `touchAuthSession` atualiza o
+  último uso; ao voltar para o primeiro plano, `checkAuthSessionExpiry`
+  encerra a sessão (via `signOut`) se expirou ou renova o horário. Ligado ao
+  `AppState` em `src/app/_layout.tsx`, só enquanto `status === 'authenticated'`.
+- **Sem backend:** a expiração é local; não simula tokens, refresh ou
+  expiração remota.
+- **Dependências:** `npx expo install --fix` alinhou patches do SDK 58
+  (`expo ~58.1.5`, `expo-linking ~58.0.18`, `expo-router ~58.1.2`,
+  `expo-sharing ~58.0.25`, `expo-splash-screen ~58.0.16`,
+  `expo-sqlite ~58.0.20`, `jest-expo ~58.0.18`) e devolveu `expo-doctor`
+  20/20.
+- **Política:** seção 3 de `docs/privacidade.html` ganhou o parágrafo sobre o
+  registro mínimo (identificador local + último uso), a expiração em 7 dias e
+  o convidado sem expiração; data atualizada para 28/12/2026.
+
+### 3. O que foi entregue
+
+- `LiftRankApp/src/store/auth-store.ts`: `SESSION_IDLE_TIMEOUT_MS`,
+  `isAccountSessionExpired`, `lastActiveAt` no registro de conta,
+  `touchAuthSession` e `checkAuthSessionExpiry`; restauração com expiração e
+  migração de sessão antiga.
+- `LiftRankApp/src/store/auth-store.test.ts`: 25 testes no arquivo (9 novos),
+  cobrindo gravação de `lastActiveAt`, renovação dentro do prazo, expiração no
+  limite de 7 dias, sessão antiga sem `lastActiveAt`, convidado sem expiração,
+  validação de formato, `touchAuthSession` e `checkAuthSessionExpiry`.
+- `LiftRankApp/src/app/_layout.tsx`: listener de `AppState` no `SessionGate`
+  chamando `checkAuthSessionExpiry`/`touchAuthSession`.
+- `LiftRankApp/package.json` e `package-lock.json`: patches do SDK 58.
+- `docs/privacidade.html`: seção 3 e data.
+- `backlog_seguranca.md` (S-16 concluído, progresso 16/27 e P2 3/8, próximo
+  executável S-17), `IDEIAS_seguranca.md` e este histórico.
+
+### 4. Como foi validado
+
+- `npx tsc --noEmit` → exit 0.
+- `npx expo lint` → exit 0.
+- `npx jest --ci` → 129/129 (12 suites).
+- `npx expo-doctor` → 20/20 checks passed.
+- `npx expo install --check` → dependências atualizadas.
+- `npx expo export --platform android` → passou.
+- `npm audit` → 0 críticas, 24 residuais (20 moderados, 4 altos); 3 em
+  `--omit=dev` (3 moderados, 0 altos: `expo`/`@expo/fingerprint`/`minimatch`).
+  Os altos restantes ficam em ferramentas de teste (`jsdom`/`parse5`); a
+  correção sugerida para produção ainda é downgrade para `expo@52`, então o
+  risco residual foi aceito e monitorado.
+- **Pendência manual:** validar no aparelho/Expo Go a expiração após 7 dias e
+  o retorno ao login (além das pendências anteriores: S-20, S-07, S-08, S-09,
+  S-10, S-11, S-12, S-14 e S-15).
+
+### 5. Próximos passos
+
+1. Validar no aparelho/Expo Go a expiração da sessão após 7 dias e o retorno
+   ao login, além das pendências manuais anteriores.
+2. S-05: Play Console (bloqueado pelo acesso ao Play Console/AAB).
+3. Próximo item executável: S-17 (mapa de dados LGPD formal), seguido de
+   S-18 (retenção e descarte).
+
+---
+
 ## Roteiro rápido de apresentação
 
 1. **Problema:** só havia as quatro abas; faltava um lugar para conta e suporte.
 2. **Decisão:** menu de pausa — abas para o dia a dia, drawer para o ocasional.
 3. **Implementação:** drawer, tela Sobre, privacidade publicada e botão de avaliação preparado.
-4. **Validação:** tipos, lint e 120 testes (12 suites).
-5. **Próximo passo:** preencher o Play Console (S-05), seguir para os itens P2 (S-16 em diante) e lançar.
+4. **Validação:** tipos, lint e 129 testes (12 suites).
+5. **Próximo passo:** preencher o Play Console (S-05), seguir para os itens P2 (S-17 em diante) e lançar.
 
 ## Glossário rápido
 
@@ -1258,6 +1345,7 @@ dificulta a curiosidade e o teste manual de senhas na tela.
 | **SecureStore** | Armazenamento criptografado do Expo para dados sensíveis no aparelho; aqui guarda só o registro mínimo da sessão. |
 | **Splash Screen** | Tela de abertura nativa, mantida até fontes, banco e sessão estarem prontos. |
 | **Stack.Protected** | Guarda de rotas do Expo Router que redireciona quando o usuário não pode acessar o grupo. |
+| **Expiração por inatividade** | Encerramento automático da sessão de conta após 7 dias sem uso (S-16); o modo convidado não expira. |
 
 ---
 
